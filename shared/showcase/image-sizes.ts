@@ -19,6 +19,7 @@ export const SHOWCASE_IMAGE_SIZES: Record<string, ImageSize> = {
   "/showcase/aacg-play8-ui.webp": { w: 1024, h: 1536 },
   "/showcase/aacg-play9-respiration.webp": { w: 1536, h: 1024 },
   "/showcase/ai-fishing-game.jpg": { w: 1128, h: 720 },
+  "/showcase/ai-game-studio-stack.jpg": { w: 1200, h: 900 },
   "/showcase/ai-video-agent-projects.jpg": { w: 1280, h: 511 },
   "/showcase/awesome-ai-creative-gallery.jpg": { w: 2478, h: 1320 },
   "/showcase/cat-mess-museum.jpg": { w: 1200, h: 630 },
