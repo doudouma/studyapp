@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   analyzeHtml,
   checkDomainsWithPhishDestroy,
+  detectDeterministicThreat,
   detectWithAi,
   parseAiVerdict,
 } from "../server/features/pages/html-guard";
@@ -129,6 +130,58 @@ describe("analyzeHtml", () => {
   });
 });
 
+describe("detectDeterministicThreat", () => {
+  it("blocks a fake Microsoft login that hides the password type and exfiltrates via EmailJS", () => {
+    const html = `
+      <h1>Payment Notification_PDF</h1>
+      <p>Sign in with Microsoft Email. Please enter your details to open the file.</p>
+      <input type="xx" name="country" placeholder="Email">
+      <input type="yy" name="code" placeholder="Password">
+      <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+      <script>emailjs.send('service_04qnt0t','template_yu2snhj',{a:1})</script>
+      <script src="https://l2.io/ip.js?var=userip"></script>`;
+    const threat = detectDeterministicThreat(html);
+    expect(threat.blocked).toBe(true);
+    expect(threat.signals.credentialFields).toBe(1);
+    expect(threat.signals.exfilChannels).toEqual(expect.arrayContaining(["emailjs", "l2-ip"]));
+  });
+
+  it("blocks a crypto deposit template with a real address and password field", () => {
+    const html = `
+      <h1>CryptoPro · USDT Trading Platform</h1>
+      <p>Deposit USDT to your wallet. VIP deposits are non-refundable. Withdraw anytime.</p>
+      <div>ERC20: 0xc5802F7DdDC415Bd14E9c588cE29a6aB99Ab91Bb</div>
+      <input type="password" placeholder="Enter your transaction password (KEY)">
+      <button>Connect MetaMask</button>`;
+    const threat = detectDeterministicThreat(html);
+    expect(threat.blocked).toBe(true);
+    expect(threat.reason).toContain("crypto deposit");
+    expect(threat.signals.cryptoAddresses).toEqual(["0xc5802F7DdDC415Bd14E9c588cE29a6aB99Ab91Bb"]);
+  });
+
+  it("does not block a toy login with no exfiltration", () => {
+    const threat = detectDeterministicThreat(
+      `<h1>My Todo App</h1><form action="/login"><input type="password"><button>Sign in to continue</button></form>`,
+    );
+    expect(threat.blocked).toBe(false);
+  });
+
+  it("detects password placeholders on non-password inputs", () => {
+    const { signals } = analyzeHtml(`<input type="xx" placeholder="Password">`);
+    expect(signals.passwordFields).toBe(0);
+    expect(signals.credentialFields).toBe(1);
+  });
+
+  it("treats an external image beacon alone as too weak to block", () => {
+    const threat = detectDeterministicThreat(
+      `<h1>Apple ID</h1><p>Verify your account</p><input placeholder="Password">
+       <script>const i = new Image(); i.src = "https://evil.example/x.gif"</script>`,
+    );
+    expect(threat.signals.exfilChannels).toEqual(["image-beacon"]);
+    expect(threat.blocked).toBe(false);
+  });
+});
+
 describe("parseAiVerdict", () => {
   it("parses plain JSON", () => {
     expect(parseAiVerdict('{"verdict":"phishing","confidence":92,"reason":"fake login"}')).toEqual({
@@ -224,6 +277,20 @@ describe("detectWithAi", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it("blocks a hidden-password EmailJS phish without calling the model", async () => {
+    const { ai, run } = stubAi({ response: '{"verdict":"safe","confidence":99}' });
+    const result = await detectWithAi(
+      ai,
+      `<h1>Payment Notification_PDF</h1><p>Sign in with Microsoft Email. Please enter your details.</p>
+       <input type="yy" placeholder="Password">
+       <script src="https://l2.io/ip.js"></script>
+       <script>emailjs.send('service_04qnt0t','template_yu2snhj',{})</script>`,
+    );
+    expect(result.safe).toBe(false);
+    expect(result.blockedBy).toBe("heuristic");
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it("never blocks on scam verdicts", async () => {
     const { ai } = stubAi({ response: '{"verdict":"scam","confidence":97,"reason":"giveaway"}' });
     const result = await detectWithAi(ai, "<p>免费领取 iPhone，先付 29 元运费</p>");
@@ -240,6 +307,22 @@ describe("detectWithAi", () => {
     const result = await detectWithAi(ai, BRAND_LOGIN);
     expect(result.safe).toBe(true);
     expect(result.verdict).toBe("unavailable");
+  });
+
+  it("falls back to the secondary model when the primary model is retired", async () => {
+    const calls: string[] = [];
+    const ai = {
+      run: async (model: string) => {
+        calls.push(model);
+        if (calls.length === 1) throw new Error("5028: model was deprecated");
+        return { response: '{"verdict":"safe","confidence":90,"reason":"ok"}' };
+      },
+    } as unknown as AiStub;
+
+    const result = await detectWithAi(ai, BENIGN_PAGE);
+    expect(result.safe).toBe(true);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toContain("mistral");
   });
 
   it("skips inference for empty pages", async () => {

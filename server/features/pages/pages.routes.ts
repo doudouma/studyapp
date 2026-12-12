@@ -28,6 +28,13 @@ import { log } from "../../lib/log";
  * 路径使用绝对路径，由主 api.ts 挂载在根路径
  */
 
+/** 违规账号（role=banned）不能再上传/替换内容；service 层还有一层同样的兜底 */
+function isBannedUser(user: { role?: string } | null | undefined): boolean {
+  return user?.role === "banned";
+}
+
+const BANNED_MESSAGE = "账号因违规使用已被禁用";
+
 export const pagesRoutes = new Hono<AppEnv>()
   .onError((err, c) => {
     if (err instanceof ServiceError) {
@@ -93,11 +100,28 @@ export const pagesRoutes = new Hono<AppEnv>()
   .patch("/api/pages/:id", async (c) => {
     const user = c.get("user");
     if (!user) return c.json({ error: "未登录" }, 401);
+    if (isBannedUser(user)) return c.json({ error: BANNED_MESSAGE }, 403);
     if (!c.env.D1) return c.json({ error: "database unavailable" }, 503);
     if (!c.env.BUCKET) return c.json({ error: "storage unavailable" }, 503);
 
     const pageId = c.req.param("id");
     const ct = c.req.header("content-type") || "";
+
+    /** 更新成功后把新内容再送一次后台 AI 扫描（确定性检查已在 service 内同步做过） */
+    const scheduleScan = async (html: string | undefined) => {
+      if (!html) return;
+      const task = scanHtmlInBackground(
+        { d1: c.env.D1, bucket: c.env.BUCKET, ai: c.env.AI },
+        pageId,
+        html,
+        false
+      );
+      try {
+        c.executionCtx.waitUntil(task);
+      } catch {
+        await task;
+      }
+    };
 
     if (ct.includes("multipart/form-data")) {
       const body = await c.req.parseBody();
@@ -106,19 +130,19 @@ export const pagesRoutes = new Hono<AppEnv>()
       if (file instanceof File) {
         fileInput = { bytes: new Uint8Array(await file.arrayBuffer()), filename: file.name };
       }
-      return c.json(
-        await updateOwnPage({
-          d1: c.env.D1,
-          bucket: c.env.BUCKET,
-          userId: user.id,
-          pageId,
-          title: ((body.title as string) || "").trim() || undefined,
-          category: (body.category as string) || undefined,
-          tags: normalizeTags((body.tags as string) || ""),
-          slug: typeof body.slug === "string" ? body.slug : undefined,
-          file: fileInput,
-        })
-      );
+      const { _html, ...response } = await updateOwnPage({
+        d1: c.env.D1,
+        bucket: c.env.BUCKET,
+        userId: user.id,
+        pageId,
+        title: ((body.title as string) || "").trim() || undefined,
+        category: (body.category as string) || undefined,
+        tags: normalizeTags((body.tags as string) || ""),
+        slug: typeof body.slug === "string" ? body.slug : undefined,
+        file: fileInput,
+      });
+      await scheduleScan(_html);
+      return c.json(response);
     }
 
     const body = await c.req.json<{
@@ -128,24 +152,25 @@ export const pagesRoutes = new Hono<AppEnv>()
       slug?: string;
       content?: string;
     }>();
-    return c.json(
-      await updateOwnPage({
-        d1: c.env.D1,
-        bucket: c.env.BUCKET,
-        userId: user.id,
-        pageId,
-        title: body.title,
-        category: body.category,
-        tags: body.tags,
-        slug: body.slug,
-        content: body.content,
-      })
-    );
+    const { _html, ...response } = await updateOwnPage({
+      d1: c.env.D1,
+      bucket: c.env.BUCKET,
+      userId: user.id,
+      pageId,
+      title: body.title,
+      category: body.category,
+      tags: body.tags,
+      slug: body.slug,
+      content: body.content,
+    });
+    await scheduleScan(_html);
+    return c.json(response);
   })
 
   // 上传页面（匿名 = 7 天临时；登录 = 永久，受配额限制）
   .post("/api/upload", async (c) => {
     const user = c.get("user");
+    if (isBannedUser(user)) return c.json({ error: BANNED_MESSAGE }, 403);
     const body = await c.req.parseBody();
     const file = body.file;
     const ip = c.req.header("cf-connecting-ip") || c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";

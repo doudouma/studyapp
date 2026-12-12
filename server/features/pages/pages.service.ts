@@ -33,6 +33,7 @@ import {
   isExpiredByUploaded,
 } from "./pages.storage";
 import { injectBanner, hardenOutboundLinks, notFoundHtml, blockedHtml, burnedHtml, isLikelyCrawler, detectLangFromHeader } from "./pages.render";
+import { detectAndSanitizeHtml, detectDeterministicThreat } from "./html-guard";
 import type { Lang } from "../../../app/lib/lang";
 import { log } from "../../lib/log";
 import { insertUploadLog, insertScanLog, getLatestBlockedScan } from "../admin/upload-log.repo";
@@ -241,7 +242,9 @@ export interface UpdatePageInput {
   file?: PageFileInput;
 }
 
-export async function updateOwnPage(input: UpdatePageInput): Promise<UpdatePageResponse> {
+export async function updateOwnPage(
+  input: UpdatePageInput
+): Promise<UpdatePageResponse & { _html?: string }> {
   const { d1, bucket, userId, pageId } = input;
   const record = await getPageRecord(d1, pageId);
   if (!record || record.userId !== userId) throw new ServiceError(404, "页面不存在");
@@ -308,6 +311,21 @@ export async function updateOwnPage(input: UpdatePageInput): Promise<UpdatePageR
     }
   }
 
+  // 更新内容同样要在替换 R2 对象之前过同步预检：
+  // 否则「先传正常页、再 PATCH 成钓鱼页」可以完全绕过上传时的扫描。
+  let nextHtml: string | undefined;
+  if (preparedFile) {
+    nextHtml = extractPreparedHtml(preparedFile);
+    if (preparedFile.entries) {
+      for (const [name, data] of Object.entries(preparedFile.entries)) {
+        if (!/\.html?$/i.test(name)) continue;
+        assertHtmlPublishable(new TextDecoder().decode(data));
+      }
+    }
+  }
+  if (input.content !== undefined) nextHtml = input.content;
+  if (nextHtml !== undefined) assertHtmlPublishable(nextHtml);
+
   if (Object.keys(updates).length > 0) {
     try {
       await updatePageRecord(d1, pageId, updates);
@@ -335,7 +353,7 @@ export async function updateOwnPage(input: UpdatePageInput): Promise<UpdatePageR
   }
 
   const updated = (await getPageRecord(d1, pageId))!;
-  return { success: true, page: toUserPageItem(updated as UserPageRow) };
+  return { success: true, page: toUserPageItem(updated as UserPageRow), _html: nextHtml };
 }
 
 /** 用新文件整体替换页面的 R2 对象（ZIP: 清空 {id}/ 前缀重写；单 HTML: 覆盖并清理 ZIP 残留） */
@@ -376,6 +394,45 @@ async function replacePageObjects(bucket: R2Bucket, pageId: string, prepared: Pr
 
 // ---------- 上传 ----------
 
+/**
+ * 发布前的同步安全预检（不依赖 AI）。
+ *
+ * 旧流程是「先写入 R2 并返回 URL，再在 waitUntil 里异步扫描」——钓鱼页在扫描
+ * 完成前已经可以被访问，Google Safe Browsing 完全可能在几秒内抓到。这里把
+ * 确定性的高危结构（iframe/object、密码表单外发、凭证外发、资金盘模板）提前
+ * 到落库之前，命中直接 400，不产生可访问的页面。
+ */
+function assertHtmlPublishable(html: string): void {
+  const guard = detectAndSanitizeHtml(html);
+  if (!guard.safe) {
+    log.warn("发布预检拦截", {
+      reason: "regex",
+      threats: guard.threats.map((t) => t.label),
+    });
+    throw new ServiceError(400, "页面包含不允许的代码（iframe/object/embed/applet），请移除后重试");
+  }
+
+  const threat = detectDeterministicThreat(html);
+  if (threat.blocked) {
+    log.warn("发布预检拦截", {
+      reason: "phishing",
+      detail: threat.reason,
+      score: threat.signals.score,
+    });
+    throw new ServiceError(400, "页面疑似钓鱼或诈骗内容，已拒绝发布");
+  }
+}
+
+/** 从准备上传的文件中取出主 HTML（ZIP 取 index.html / 第一个 .html） */
+function extractPreparedHtml(prepared: PreparedPageFile): string | undefined {
+  if (!prepared.entries) return new TextDecoder().decode(prepared.bytes);
+  const entries = Object.keys(prepared.entries);
+  const main =
+    entries.find((f) => f.endsWith("/index.html") || f === "index.html") ||
+    entries.find((f) => f.endsWith(".html"));
+  return main ? new TextDecoder().decode(prepared.entries[main]) : undefined;
+}
+
 export interface CreateUploadInput {
   d1: D1Database | undefined;
   bucket: R2Bucket | undefined;
@@ -410,6 +467,9 @@ export async function createUpload(input: CreateUploadInput): Promise<UploadResu
   // 配额费（非会员超出免费链接数）与尺寸费（内容超过 5MB）由共享纯函数计算，
   // 合并校验，成功后一并扣除，失败不扣分。
   const isAnonymous = !user;
+  if (user?.role === "banned") {
+    throw new ServiceError(403, "账号因违规使用已被禁用，无法上传");
+  }
   const maxSize = isAnonymous ? MAX_CONTENT_SIZE : MAX_USER_CONTENT_SIZE;
   const maxSizeMB = maxSize / (1024 * 1024);
 
@@ -512,6 +572,15 @@ export async function createUpload(input: CreateUploadInput): Promise<UploadResu
     html = input.content;
   } else {
     throw new ServiceError(400, "请提供 HTML 内容或上传文件");
+  }
+
+  assertHtmlPublishable(html);
+  // ZIP 里的其他 .html 也可能被直接访问（/p/{id}/login.html），逐个过同一套预检
+  if (zipEntries) {
+    for (const [name, data] of Object.entries(zipEntries)) {
+      if (!/\.html?$/i.test(name)) continue;
+      assertHtmlPublishable(new TextDecoder().decode(data));
+    }
   }
 
   const fees = computeUploadFees({
@@ -891,11 +960,21 @@ async function servePageById(
     }
 
     const buf = await obj.arrayBuffer();
+    // ZIP 内的 .html 资产同样可能被直接打开，按不可信页面处理
+    const isHtmlAsset = /\.html?$/i.test(path);
     return new Response(buf, {
       status: 200,
       headers: {
         "Content-Type": getMimeType(path),
         "Cache-Control": "public, max-age=31536000, immutable",
+        ...(isHtmlAsset
+          ? {
+              "Content-Security-Policy":
+                "form-action 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'",
+              "X-Robots-Tag": "noindex, nofollow",
+              "X-Content-Type-Options": "nosniff",
+            }
+          : {}),
       },
     });
   }
@@ -962,8 +1041,8 @@ async function servePageById(
 
   const rawHtml = await obj.text();
   const baseHref = isZip ? `/p/${urlSegment}/` : undefined;
-  // /p/* 整体已在 robots.txt 里 Disallow，搜索引擎不再抓取用户页面，
-  // 因此这里只保留匿名 tmp 页的 noindex（短生命周期、无审核，双保险）。
+  // 响应头对所有 /p/* 统一 noindex；这里额外给匿名 tmp 页注入 meta 兜底
+  // （短生命周期、无审核，防止碎片 HTML 被直接抓取）。
   const isAnonymousTmp = obj.key?.startsWith("tmp/") ?? false;
   const noindex = isAnonymousTmp;
   // UGC 外链统一 nofollow/ugc，避免用户页面向外传递权重
@@ -974,12 +1053,19 @@ async function servePageById(
     await burnPageContent(env, id, "views");
   }
 
+  // /p/* 全部视为不可信 UGC：
+  //   - form-action 'none' 阻断表单外发；base-uri/object-src 收紧注入面
+  //   - X-Robots-Tag 用响应头兜底（不依赖页面里有 </head>）
+  //   - nosniff 防止把纯文本资产当 HTML 执行
+  // 注意：Safe Browsing 不看 robots.txt，这里的 noindex 只降低被搜索引擎收录的
+  // 概率，真正的防护仍是上传前的同步检测 + 后台扫描。
   const headers: Record<string, string> = {
     "Content-Type": "text/html; charset=utf-8",
-    "Content-Security-Policy": "form-action 'none';",
+    "Content-Security-Policy":
+      "form-action 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'",
+    "X-Robots-Tag": "noindex, nofollow",
+    "X-Content-Type-Options": "nosniff",
   };
-  // meta 标签依赖页面里有 </head>；用响应头兜底，碎片 HTML 也不会被误收录
-  if (noindex) headers["X-Robots-Tag"] = "noindex, nofollow";
 
   return new Response(injected, { status: 200, headers });
 }

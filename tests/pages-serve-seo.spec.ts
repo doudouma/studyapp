@@ -2,8 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 /**
  * 用户页面服务的 SEO 卫生（P0）：
- *  - /p/* 整体由 robots.txt 屏蔽，因此不再按页面做收录门槛
- *  - 匿名 tmp 页仍加 meta + X-Robots-Tag 双保险 noindex
+ *  - /p/* 是不可信 UGC：所有页面响应头统一 noindex（匿名 tmp 页另有 meta 双保险）
  *  - UGC 外链服务时统一补 rel="nofollow ugc noopener"
  */
 
@@ -63,25 +62,24 @@ beforeEach(() => {
 });
 
 describe("serveUserPage - 收录门槛", () => {
-  it("广场分享页：不加 noindex，外链补 rel", async () => {
+  it("所有 /p/* 页面响应头统一 noindex，外链补 rel", async () => {
     mockGetPageRecord.mockResolvedValue(makeRecord());
     const res = await serve(
       '<html><head><title>x</title></head><body><a href="https://example.com/x">x</a></body></html>',
     );
     expect(res.status).toBe(200);
-    expect(res.headers.get("x-robots-tag")).toBeNull();
+    expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
     const body = await res.text();
-    expect(body).not.toContain('name="robots" content="noindex"');
     expect(body).toContain('rel="nofollow ugc noopener"');
   });
 
-  it("分享页不再做逐页质量判断：刚创建、标题为占位也照常返回", async () => {
+  it("分享页不做逐页质量判断：刚创建、标题为占位也照常返回（但仍是 noindex）", async () => {
     mockGetPageRecord.mockResolvedValue(
       makeRecord({ createdAt: new Date(), sharedAt: new Date(), title: "未命名" }),
     );
     const res = await serve('<html><head><title>x</title></head><body>hi</body></html>');
     expect(res.status).toBe(200);
-    expect(res.headers.get("x-robots-tag")).toBeNull();
+    expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
   });
 
   it("匿名 tmp 页面：noindex", async () => {
@@ -100,9 +98,9 @@ describe("serveUserPage - 收录门槛", () => {
     expect(body).toContain('rel="nofollow ugc noopener"');
   });
 
-  it("未分享的登录用户页面保持原有行为（不主动 noindex）", async () => {
+  it("未分享的登录用户页面同样 noindex", async () => {
     mockGetPageRecord.mockResolvedValue(makeRecord({ isSharedToSquare: false }));
     const res = await serve("<html><head></head><body>private</body></html>");
-    expect(res.headers.get("x-robots-tag")).toBeNull();
+    expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
   });
 });
