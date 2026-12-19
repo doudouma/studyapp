@@ -60,21 +60,20 @@ cover:
   videoPoster: /showcase/{slug}.jpg   # 有 video 时填同一路径
 如果素材里没有视频，省略 video 和 videoPoster 两行。
 
-【正文约定】全部英文。用 6–9 个 ## 分节，建议覆盖：
-  1. What it is                    项目是什么
-  2. Core value proposition        核心价值 + 3–4 条 - 列表（关键能力）
-  3. What it can replace           对标替代，用 Markdown 表格，列：Target software | Feasibility | Verdict & use-case context
-  4. Current realities and limitations   3–4 条 - 列表，直说短板
-  5. Verdict                       用 > 引用块，首行 **Primary recommendation**，空一行再写正文
-  6. Development lifecycle and iteration loop   怎么用 AI 做出来的 + Stage/Model used 表格
-  7. Metrics and monetization      数据与变现
-  8. Community reception and key debates        社区反应与争议
+【正文约定】全部英文。
+- 不要套固定栏目模板。先通读素材，找出这篇最有信息量的 1–2 个点，再定 5–9 个具体小标题。标题写成有信息量的判断、场景或细节（例如 "The 12-hour number that makes the post worth reading"），不要用 "What it is / Core value proposition / Verdict" 这类到哪里都能贴的通用标题。
+- 突出个人经验：优先写作者或亲历者的一手经历——动机、过程、踩坑、成本、时间、原话、具体数字。素材里有原帖、回复、issue、commit 原话就引用。
+- 没有亲测就不要虚构亲测。写清楚「我没能上手 / 这条无法验证」，并说明需要什么证据才能坐实（源码、账单、可玩链接等）。
+- 结构服务于内容，可按素材自由安排顺序：交代事实 → 具体经验与细节 → 诚实的局限 → 结尾用 > 引用块给结论/建议（首行写 **Primary recommendation** 或 **Watch it if...** 之类的短判断，空一行再写正文）。
+- 表格只在真有东西可对比时用（例如 Claim | Where it comes from | What would settle it），不要为了模板硬凑 "What it can replace" 分值表。没有可比较对象就完全不用表格。
+- 素材少的案例写短、写准，不要为凑篇幅注水；素材多的案例再展开。
 
 Markdown 语法对应关系：
   ## 标题            → 分节标题（样式会自动加 "## " 前缀）
   - 列表 / 1. 列表   → 清单
   Markdown 表格      → 对照表。整格恰好是 High / Partial / Moderate / Low 时自动上档位色（不要自己加颜色）
   > 引用块           → 结论/提示块（左侧强调色卡片）
+  ![alt](/showcase/xx.jpg) → 正文图片（先放进 public/showcase/，再运行 node scripts/gen-showcase-image-sizes.mjs 更新尺寸表）
   行内 `code`、**加粗**、[链接](url) 照常
 
 【硬性校验，不通过会构建失败】
@@ -87,12 +86,15 @@ Markdown 语法对应关系：
 - 值里的冒号没问题（只按第一个冒号切分），但别在值里用 #（会被当注释处理时忽略——整行注释才 ignore，值里的 # 是安全的）
 
 【写作纪律】
-- 只写素材里能支撑的事实。数字（用户量、成本、版本号）没有依据就不要写
-- 不吹不黑：limitations 分节必须真实指出短板，这是本栏目可信度的来源
+- 只写素材里能支撑的事实。数字（用户量、成本、版本号）没有依据就不要写；转述第三方说法要标明出处
+- 不吹不黑：局限分节必须真实指出短板，这是本栏目可信度的来源
+- 不要写成产品宣传页。多用具体的人、时间、动作和数字，少用 "powerful / revolutionary / seamless" 这类形容词
 - 不要在正文里加 H1（# 开头）——标题来自 frontmatter 的 name
 - 不要输出 <html>、<style> 等标签；正文是 Markdown
 
-【完整参考】content/showcase/photon/en.md 是一个合格样例，字段与分节照它写。
+【完整参考】
+- 字段与 frontmatter 格式参考 content/showcase/photon/en.md
+- 正文写法（非模板化、具体、有个人视角与诚实局限）参考 content/showcase/living-ascii/en.md 与 content/showcase/ai-game-studio-stack/en.md
 ```
 
 ---
