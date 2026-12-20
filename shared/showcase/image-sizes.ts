@@ -21,6 +21,7 @@ export const SHOWCASE_IMAGE_SIZES: Record<string, ImageSize> = {
   "/showcase/ai-fishing-game.jpg": { w: 1128, h: 720 },
   "/showcase/ai-game-studio-stack.jpg": { w: 1200, h: 900 },
   "/showcase/ai-video-agent-projects.jpg": { w: 1280, h: 511 },
+  "/showcase/alderford.jpg": { w: 1200, h: 630 },
   "/showcase/animation-agent-repos-map.jpg": { w: 1600, h: 1000 },
   "/showcase/animation-agent-repos-table.jpg": { w: 1600, h: 1080 },
   "/showcase/animation-agent-repos.jpg": { w: 1200, h: 630 },
