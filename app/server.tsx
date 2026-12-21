@@ -7,6 +7,7 @@ import { getUserByApiKey } from "~/../server/features/pages/apikey.service";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import i18n, { loadLocale } from "~/lib/i18n";
+import interFontUrl from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import {
   parseLangFromPath,
   stripLangPrefix,
@@ -73,6 +74,20 @@ app.use("*", async (c, next) => {
 
   await next();
   c.header("Strict-Transport-Security", HSTS);
+
+  // Early Hints: Cloudflare 会缓存 HTML 响应上的 `Link: rel=preload` 头，
+  // 后续请求先回 103 Early Hints 预加载字体，早于 HTML/CSS 到达。
+  const type = c.res.headers.get("content-type") ?? "";
+  if (
+    (c.req.method === "GET" || c.req.method === "HEAD") &&
+    type.includes("text/html")
+  ) {
+    c.header(
+      "Link",
+      `<${interFontUrl}>; rel="preload"; as="font"; type="font/woff2"; crossorigin`,
+      { append: true },
+    );
+  }
 });
 
 // Advertise the Markdown alternate for 100 Questions detail pages. Agents that
@@ -86,6 +101,7 @@ app.use("*", async (c, next) => {
   c.header(
     "Link",
     `<${url.origin}${url.pathname}.md>; rel="alternate"; type="text/markdown"`,
+    { append: true },
   );
 });
 
