@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Bot, ExternalLink, Copy, Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-const SKILL_URL = "https://www.100mini.com/skill/100mini-upload";
+const SKILL_URL = "https://100mini.com/skill/100mini-upload";
 
 export function AgentSection() {
   const { t } = useTranslation();

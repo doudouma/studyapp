@@ -46,20 +46,14 @@ const app = new Hono<{ Bindings: Bindings; Variables: { user: any; session: any 
 
 const HSTS = "max-age=31536000; includeSubDomains";
 
-// Canonical host + URL hygiene. Runs first so redirects happen before any
-// binding/SSR work:
-//   - www.100mini.com → 100mini.com (301): the two hosts served identical
-//     content; only the apex is canonical.
-//   - Trailing slashes (except root) → 301 to the slash-less path. TanStack
-//     Router emitted 307 here; a permanent redirect is the correct signal.
+// URL hygiene. Runs first so redirects happen before any binding/SSR work.
+// Host canonicalization (www.100mini.com → 100mini.com, 301) is handled at
+// the edge by a Cloudflare Redirect Rule. Here we only normalize trailing
+// slashes (except root) → 301 to the slash-less path; TanStack Router emitted
+// 307 here, but a permanent redirect is the correct signal.
 app.use("*", async (c, next) => {
   const url = new URL(c.req.url);
   let canonicalize = false;
-
-  if (url.hostname.startsWith("www.")) {
-    url.hostname = url.hostname.slice("www.".length);
-    canonicalize = true;
-  }
 
   if (
     (c.req.method === "GET" || c.req.method === "HEAD") &&

@@ -522,7 +522,7 @@ export async function extractItem(
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      const imageUrl = `https://www.100mini.com/api/wardrobe/assets/${jobId}/original.png`;
+      const imageUrl = `https://100mini.com/api/wardrobe/assets/${jobId}/original.png`;
       const imageResponse = await fetch(imageUrl, {
         cf: {
           image: {
