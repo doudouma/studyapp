@@ -1,11 +1,11 @@
-// 数据来源：Amazon 产品数据（构建时快照，2026-11-13 补入 9 本）。
+// 数据来源：Amazon 产品数据（构建时快照，2026-12-23 补入 Prompt Engineering for LLMs）。
 // 评分/评论数会随时间变化；价格与库存以 Amazon 页面为准。
 // 联盟链接沿用参考站 partner tag，卡片上追加 ascsubtag 用于分位追踪。
 
 export const PARTNER_TAG = "nailsizelab-20";
-export const GENERATED_AT = "2026-11-13";
-export const TOTAL_RATINGS = 29357;
-export const BOOK_COUNT = 93;
+export const GENERATED_AT = "2026-12-23";
+export const TOTAL_RATINGS = 29423;
+export const BOOK_COUNT = 94;
 
 export const CATEGORIES = {
   "ai-tools": "AI Tools & Apps",
@@ -1242,5 +1242,18 @@ export const BOOKS: Book[] = [
     "url": "https://www.amazon.com/dp/1836200072?tag=nailsizelab-20&language=en_US",
     "displayAuthor": "Paul Iusztin",
     "displayTitle": "LLM Engineer's Handbook"
+  },
+  {
+    "asin": "1098156153",
+    "title": "Prompt Engineering for LLMs: The Art and Science of Building Large Language Model-Based Applications",
+    "author": "John Berryman and Albert Ziegler",
+    "rating": 4.0,
+    "reviews": 66,
+    "image": "https://m.media-amazon.com/images/I/81NDdjyjeuL._SL500_.jpg",
+    "category": "ai-technical",
+    "query": "prompt engineering book",
+    "url": "https://www.amazon.com/dp/1098156153?tag=nailsizelab-20&language=en_US",
+    "displayAuthor": "John Berryman, Albert Ziegler",
+    "displayTitle": "Prompt Engineering for LLMs"
   },
 ];

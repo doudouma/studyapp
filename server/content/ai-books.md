@@ -1,12 +1,12 @@
 # Best AI Books (2026)
-<!-- Keep counts in sync with app/features/books/data.ts: 84 books, 26,414 ratings, snapshot 2026-11-01. -->
+<!-- Keep counts in sync with app/features/books/data.ts: 94 books, 29,423 ratings, snapshot 2026-12-23. -->
 
 Source: https://100mini.com/ai-books
-Last updated: 2026-11-01
+Last updated: 2026-12-23
 Canonical HTML page: https://100mini.com/ai-books
 
-84 AI books ranked by Amazon reader signal, not sponsored placement. The current
-snapshot uses 26,414 Amazon ratings captured on 2026-11-01 across 7 topics. The
+94 AI books ranked by Amazon reader signal, not sponsored placement. The current
+snapshot uses 29,423 Amazon ratings captured on 2026-12-23 across 7 topics. The
 shelf is maintained by the 100mini editorial team; no publisher can pay for
 a position.
 
@@ -14,7 +14,7 @@ a position.
 
 For most readers, start with Co-Intelligence by Ethan Mollick. Builders should
 read AI Engineering by Chip Huyen, and managers will get the most from The
-AI-Driven Leader by Geoff Woods. This shelf ranks 84 AI books using 26,414 Amazon
+AI-Driven Leader by Geoff Woods. This shelf ranks 94 AI books using 29,423 Amazon
 ratings.
 
 ## Best AI books by goal
@@ -27,7 +27,7 @@ ratings.
 | Designer / UX | UX for AI: A Framework for Designing AI-Driven Products | Greg Nudelman, Daria Kempka | A design framework for AI products, including trust, feedback and failure states. |
 | Writer | More Than Words: How to Think About Writing in the Age of AI | John Warner | A thoughtful look at writing with AI without losing voice, judgment or craft. |
 
-Ratings shown on the HTML page are Amazon reader ratings captured in November 2026.
+Ratings shown on the HTML page are Amazon reader ratings captured in December 2026.
 
 ## How we rank AI books
 
@@ -41,7 +41,7 @@ ranking. No publisher can pay for a position.
 - Title clarity (20%): penalizes keyword-stuffed and all-caps titles.
 
 Ratings and review counts come from Amazon product pages and were captured on
-2026-11-01.
+2026-12-23.
 
 ## FAQ
 
@@ -57,11 +57,11 @@ AI Engineering by Chip Huyen is the best all-round pick for building with
 foundation models. Go deeper with Designing Machine Learning Systems for
 production ML, or Hands-On Machine Learning for classical ML and deep learning.
 
-### How are these 84 AI books ranked?
+### How are these 94 AI books ranked?
 
 The score is 50% review volume, 30% Bayesian-adjusted rating and 20% title
 clarity. We remove sponsored placements before ranking. The current snapshot uses
-26,414 Amazon ratings captured in November 2026.
+29,423 Amazon ratings captured in December 2026.
 
 ### Are these AI books free?
 
@@ -113,5 +113,5 @@ hreflang alternates.
 
 ## Cite this page
 
-100mini Editorial. "Best AI Books (2026)." 100mini, last updated 2026-11-01.
+100mini Editorial. "Best AI Books (2026)." 100mini, last updated 2026-12-23.
 https://100mini.com/ai-books

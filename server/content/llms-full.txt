@@ -59,7 +59,7 @@ Expiring and one-time pages are excluded from the Learning Square.
 - All tools: https://100mini.com/freetool
 
 ## AI Books
-- Shelf: https://100mini.com/ai-books — 84 AI books ranked by Amazon reader signal (review volume 50%, Bayesian-adjusted rating 30%, title clarity 20%), with sponsored placements removed before ranking. Snapshot uses 26,414 Amazon ratings captured 2026-11-01.
+- Shelf: https://100mini.com/ai-books — 94 AI books ranked by Amazon reader signal (review volume 50%, Bayesian-adjusted rating 30%, title clarity 20%), with sponsored placements removed before ranking. Snapshot uses 29,423 Amazon ratings captured 2026-12-23.
 - Quick picks: beginners → Co-Intelligence (Ethan Mollick); builders → AI Engineering (Chip Huyen); managers → The AI-Driven Leader (Geoff Woods); designers → UX for AI (Greg Nudelman, Daria Kempka); writers → More Than Words (John Warner).
 - Free library: https://100mini.com/ai-books/free — 30 free Udemy courses, 30 permanently free Kindle ebooks, plus 21 hand-picked free books (PDF/online), GitHub repos and video channels.
 - Languages: English, Chinese, Spanish, Portuguese and French. Prefix /zh/, /es/, /pt/ or /fr/ for localized versions; each has a canonical URL and hreflang alternates.
@@ -67,7 +67,7 @@ Expiring and one-time pages are excluded from the Learning Square.
 - Category lists: https://100mini.com/ai-books/best-ai-business-books, https://100mini.com/ai-books/best-ai-tools-books, https://100mini.com/ai-books/best-ai-design-books, https://100mini.com/ai-books/best-ai-writing-books, https://100mini.com/ai-books/best-ai-productivity-books, https://100mini.com/ai-books/best-ai-money-books, https://100mini.com/ai-books/best-ai-technical-books.
 - Audience lists: https://100mini.com/ai-books/best-ai-books-for-beginners, https://100mini.com/ai-books/best-ai-books-for-engineers, https://100mini.com/ai-books/best-ai-books-for-managers, https://100mini.com/ai-books/best-ai-books-for-designers, https://100mini.com/ai-books/best-ai-books-for-writers.
 - Learning path calculator: https://100mini.com/ai-books/learning-path — four questions estimate a realistic timeline and return free courses plus two books per stage.
-- Last updated: 2026-11-01.
+- Last updated: 2026-12-23.
 
 ## AI Readiness Self-Assessment
 - URL: https://100mini.com/ai-skills-assessment
@@ -80,7 +80,7 @@ Expiring and one-time pages are excluded from the Learning Square.
 - What it is: topic guides built around 100 questions, plus one 30-method AI cost-saving playbook. Each guide keeps every question in a left-hand contents menu and gives a direct answer or a source link under each heading.
 - Guides:
   - 100 Questions About Codex — https://100mini.com/100-questions/codex-100-questions
-  - 100 Common AI Questions (mined from Reddit and X) — https://100mini.com/100-questions/ai-100-questions-2026-11-01
+  - 100 Common AI Questions (mined from Reddit and X) — https://100mini.com/100-questions/ai-100-questions-2026-12-23
   - 100 Questions About Vibe Coding — https://100mini.com/100-questions/vibe-coding-100-questions
   - 100 Questions About WorkBuddy — https://100mini.com/100-questions/workbuddy-100-questions
   - 100 Questions About Obsidian — https://100mini.com/100-questions/obsidian-100-questions

@@ -1,19 +1,19 @@
 // AI 书单的编辑内容：快速回答、按目标选书表、评分方法与 FAQ。
-// 注意：文案里的 93 本 / 29,357 条评分 / 2026-11-13 是数据快照，更新 data.ts 时需同步修改。
+// 注意：文案里的 94 本 / 29,423 条评分 / 2026-12-23 是数据快照，更新 data.ts 时需同步修改。
 // 文案按语言本地化；书名/作者保留英文原名。
 
 import type { ResourceLocale } from "~/features/books/free-resources";
 
 type Localized = Record<ResourceLocale, string>;
 
-export const AI_BOOKS_UPDATED = "2026-11-13";
+export const AI_BOOKS_UPDATED = "2026-12-23";
 
 export const QUICK_ANSWER: Localized = {
-  en: "For most readers, start with Co-Intelligence by Ethan Mollick. Builders should read AI Engineering by Chip Huyen, and managers will get the most from The AI-Driven Leader by Geoff Woods. This shelf ranks 93 AI books using 29,357 Amazon ratings.",
-  zh: "多数读者可以从 Ethan Mollick 的《Co-Intelligence》开始；想动手构建的人读 Chip Huyen 的《AI Engineering》；管理者最适合 Geoff Woods 的《The AI-Driven Leader》。本书单用 29,357 条 Amazon 评分对 93 本 AI 书进行排序。",
-  fr: "Pour la plupart des lecteurs, commencez par Co-Intelligence d'Ethan Mollick. Les builders liront AI Engineering de Chip Huyen, et les managers tireront le plus de The AI-Driven Leader de Geoff Woods. Ce rayon classe 93 livres IA à partir de 29 357 notes Amazon.",
-  es: "Para la mayoría de lectores, empieza por Co-Intelligence de Ethan Mollick. Quienes construyen productos deberían leer AI Engineering de Chip Huyen, y los directivos sacarán más de The AI-Driven Leader de Geoff Woods. Este estante ordena 93 libros de IA con 29.357 valoraciones de Amazon.",
-  pt: "Para a maioria dos leitores, comece por Co-Intelligence, de Ethan Mollick. Quem constrói produtos deve ler AI Engineering, de Chip Huyen, e gestores aproveitarão mais The AI-Driven Leader, de Geoff Woods. Esta estante classifica 93 livros de IA com 29.357 avaliações da Amazon.",
+  en: "For most readers, start with Co-Intelligence by Ethan Mollick. Builders should read AI Engineering by Chip Huyen, and managers will get the most from The AI-Driven Leader by Geoff Woods. This shelf ranks 94 AI books using 29,423 Amazon ratings.",
+  zh: "多数读者可以从 Ethan Mollick 的《Co-Intelligence》开始；想动手构建的人读 Chip Huyen 的《AI Engineering》；管理者最适合 Geoff Woods 的《The AI-Driven Leader》。本书单用 29,423 条 Amazon 评分对 94 本 AI 书进行排序。",
+  fr: "Pour la plupart des lecteurs, commencez par Co-Intelligence d'Ethan Mollick. Les builders liront AI Engineering de Chip Huyen, et les managers tireront le plus de The AI-Driven Leader de Geoff Woods. Ce rayon classe 94 livres IA à partir de 29 423 notes Amazon.",
+  es: "Para la mayoría de lectores, empieza por Co-Intelligence de Ethan Mollick. Quienes construyen productos deberían leer AI Engineering de Chip Huyen, y los directivos sacarán más de The AI-Driven Leader de Geoff Woods. Este estante ordena 94 libros de IA con 29.423 valoraciones de Amazon.",
+  pt: "Para a maioria dos leitores, comece por Co-Intelligence, de Ethan Mollick. Quem constrói produtos deve ler AI Engineering, de Chip Huyen, e gestores aproveitarão mais The AI-Driven Leader, de Geoff Woods. Esta estante classifica 94 livros de IA com 29.423 avaliações da Amazon.",
 };
 
 export interface TopPick {
@@ -215,19 +215,19 @@ export const METHOD_ROWS: MethodRow[] = [
 ];
 
 export const METHOD_SOURCE: Localized = {
-  en: "Ratings and review counts come from Amazon product pages and were captured in November 2026.",
-  zh: "评分与评论数来自 Amazon 商品页，抓取于 2026 年 11 月。",
-  fr: "Les notes et nombres d'avis viennent des pages produit Amazon et ont été capturés en novembre 2026.",
-  es: "Las valoraciones y el número de reseñas provienen de las páginas de producto de Amazon y se capturaron en noviembre de 2026.",
-  pt: "Avaliações e contagens de comentários vêm das páginas de produto da Amazon e foram capturadas em novembro de 2026.",
+  en: "Ratings and review counts come from Amazon product pages and were captured in December 2026.",
+  zh: "评分与评论数来自 Amazon 商品页，抓取于 2026 年 12 月。",
+  fr: "Les notes et nombres d'avis viennent des pages produit Amazon et ont été capturés en décembre 2026.",
+  es: "Las valoraciones y el número de reseñas provienen de las páginas de producto de Amazon y se capturaron en diciembre de 2026.",
+  pt: "Avaliações e contagens de comentários vêm das páginas de produto da Amazon e foram capturadas em dezembro de 2026.",
 };
 
 export const METHOD_AUTHOR: Localized = {
-  en: "Curated by the 100mini editorial team. Last updated November 2026.",
-  zh: "由 100mini 编辑团队整理。最后更新：2026 年 11 月。",
-  fr: "Sélection réalisée par l'équipe éditoriale de 100mini. Dernière mise à jour : novembre 2026.",
-  es: "Seleccionado por el equipo editorial de 100mini. Última actualización: noviembre de 2026.",
-  pt: "Selecionado pela equipe editorial da 100mini. Última atualização: novembro de 2026.",
+  en: "Curated by the 100mini editorial team. Last updated December 2026.",
+  zh: "由 100mini 编辑团队整理。最后更新：2026 年 12 月。",
+  fr: "Sélection réalisée par l'équipe éditoriale de 100mini. Dernière mise à jour : décembre 2026.",
+  es: "Seleccionado por el equipo editorial de 100mini. Última actualización: diciembre de 2026.",
+  pt: "Selecionado pela equipe editorial da 100mini. Última atualização: dezembro de 2026.",
 };
 
 export interface FaqItem {
@@ -274,18 +274,18 @@ export const FAQ: FaqItem[] = [
   {
     id: "ranking",
     q: {
-      en: "How are these 93 AI books ranked?",
-      zh: "这 93 本 AI 书是怎么排序的？",
-      fr: "Comment ces 93 livres IA sont-ils classés ?",
-      es: "¿Cómo se ordenan estos 93 libros de IA?",
-      pt: "Como estes 93 livros de IA são classificados?",
+      en: "How are these 94 AI books ranked?",
+      zh: "这 94 本 AI 书是怎么排序的？",
+      fr: "Comment ces 94 livres IA sont-ils classés ?",
+      es: "¿Cómo se ordenan estos 94 libros de IA?",
+      pt: "Como estes 94 livros de IA são classificados?",
     },
     a: {
-      en: "The score is 50% review volume, 30% Bayesian-adjusted rating and 20% title clarity. We remove sponsored placements before ranking. The current snapshot uses 29,357 Amazon ratings captured in November 2026.",
-      zh: "评分由 50% 评论数量、30% 贝叶斯修正评分和 20% 书名清晰度组成。排序前会剔除付费推广位。当前快照使用 2026 年 11 月抓取的 29,357 条 Amazon 评分。",
-      fr: "Le score est composé de 50 % de volume d'avis, 30 % de note ajustée par Bayes et 20 % de clarté du titre. Les placements sponsorisés sont retirés avant le classement. Le snapshot actuel utilise 29 357 notes Amazon capturées en novembre 2026.",
-      es: "La puntuación es 50% volumen de reseñas, 30% valoración ajustada por Bayes y 20% claridad del título. Eliminamos las colocaciones patrocinadas antes de ordenar. La instantánea actual usa 29.357 valoraciones de Amazon capturadas en noviembre de 2026.",
-      pt: "A pontuação é 50% volume de avaliações, 30% nota ajustada por Bayes e 20% clareza do título. Removemos colocações patrocinadas antes de classificar. O snapshot atual usa 29.357 avaliações da Amazon capturadas em novembro de 2026.",
+      en: "The score is 50% review volume, 30% Bayesian-adjusted rating and 20% title clarity. We remove sponsored placements before ranking. The current snapshot uses 29,423 Amazon ratings captured in December 2026.",
+      zh: "评分由 50% 评论数量、30% 贝叶斯修正评分和 20% 书名清晰度组成。排序前会剔除付费推广位。当前快照使用 2026 年 12 月抓取的 29,423 条 Amazon 评分。",
+      fr: "Le score est composé de 50 % de volume d'avis, 30 % de note ajustée par Bayes et 20 % de clarté du titre. Les placements sponsorisés sont retirés avant le classement. Le snapshot actuel utilise 29 423 notes Amazon capturées en décembre 2026.",
+      es: "La puntuación es 50% volumen de reseñas, 30% valoración ajustada por Bayes y 20% claridad del título. Eliminamos las colocaciones patrocinadas antes de ordenar. La instantánea actual usa 29.423 valoraciones de Amazon capturadas en diciembre de 2026.",
+      pt: "A pontuação é 50% volume de avaliações, 30% nota ajustada por Bayes e 20% clareza do título. Removemos colocações patrocinadas antes de classificar. O snapshot atual usa 29.423 avaliações da Amazon capturadas em dezembro de 2026.",
     },
   },
   {

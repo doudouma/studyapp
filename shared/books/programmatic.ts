@@ -338,6 +338,7 @@ export const AI_BOOK_PAGES: AiBookPageConfig[] = [
       "B0GPJM7CYK",
       "B0H1VQLDTK",
       "1801819319",
+      "1098156153",
     ],
     copy: {
       en: {
