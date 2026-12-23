@@ -5,7 +5,6 @@ summary: Jogo tático HD-2D dos Três Reinos feito sozinho com programação por
 category: experiment
 tags: [Godot, Blender, NB3, HD-2D, Programação com IA, Jogo Indie]
 author: AI的岔路口 (WeChat)
-externalUrl: https://mp.weixin.qq.com/s/Jaesee7WwbwUm5f_VurUGQ
 publishedAt: 2026-12-23
 updatedAt: 2026-12-23
 facts:

@@ -5,7 +5,6 @@ summary: Solo HD-2D Three Kingdoms tactics built with AI coding, Godot, Blender 
 category: experiment
 tags: [Godot, Blender, NB3, HD-2D, AI Coding, Indie Game]
 author: AI的岔路口 (WeChat)
-externalUrl: https://mp.weixin.qq.com/s/Jaesee7WwbwUm5f_VurUGQ
 publishedAt: 2026-12-23
 updatedAt: 2026-12-23
 facts:

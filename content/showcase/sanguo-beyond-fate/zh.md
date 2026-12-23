@@ -5,7 +5,6 @@ summary: 用 AI 编程的个人开发者以 Godot、Blender 和 NB3 做出的 HD
 category: experiment
 tags: [Godot, Blender, NB3, HD-2D, AI 编程, 单机游戏]
 author: AI的岔路口（微信公众号）
-externalUrl: https://mp.weixin.qq.com/s/Jaesee7WwbwUm5f_VurUGQ
 publishedAt: 2026-12-23
 updatedAt: 2026-12-23
 facts:
