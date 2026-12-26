@@ -14,6 +14,9 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TemporaryLinkRouteImport } from './routes/temporary-link'
 import { Route as SquareRouteImport } from './routes/square'
 import { Route as ShowcaseRouteImport } from './routes/showcase'
+import { Route as ShareHtmlFileWithTeacherRouteImport } from './routes/share-html-file-with-teacher'
+import { Route as ShareHtmlFileOnLinkedinRouteImport } from './routes/share-html-file-on-linkedin'
+import { Route as ShareHtmlFileInGoogleDriveRouteImport } from './routes/share-html-file-in-google-drive'
 import { Route as RhythmRouteImport } from './routes/rhythm'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PomodoroRouteImport } from './routes/pomodoro'
@@ -21,10 +24,13 @@ import { Route as PetsafeRouteImport } from './routes/petsafe'
 import { Route as PetbadgeRouteImport } from './routes/petbadge'
 import { Route as PapercutRouteImport } from './routes/papercut'
 import { Route as OutbreakRouteImport } from './routes/outbreak'
+import { Route as OneTimeViewHtmlLinkRouteImport } from './routes/one-time-view-html-link'
 import { Route as Md2htmlRouteImport } from './routes/md2html'
 import { Route as MakeHtmlFileIntoWebsiteRouteImport } from './routes/make-html-file-into-website'
+import { Route as LostDogPosterInSpanishRouteImport } from './routes/lost-dog-poster-in-spanish'
 import { Route as LinksRouteImport } from './routes/links'
 import { Route as IdphotoRouteImport } from './routes/idphoto'
+import { Route as HtmlPageThatDeletesItselfAfter24HoursRouteImport } from './routes/html-page-that-deletes-itself-after-24-hours'
 import { Route as HostSingleHtmlRouteImport } from './routes/host-single-html'
 import { Route as GamesRouteImport } from './routes/games'
 import { Route as FreetoolRouteImport } from './routes/freetool'
@@ -33,6 +39,7 @@ import { Route as DeliveryrushRouteImport } from './routes/deliveryrush'
 import { Route as CookieRouteImport } from './routes/cookie'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as ClaudeArtifactToLinkRouteImport } from './routes/claude-artifact-to-link'
+import { Route as ChatgptSitesExportCodeRouteImport } from './routes/chatgpt-sites-export-code'
 import { Route as BurnAfterReadingLinkRouteImport } from './routes/burn-after-reading-link'
 import { Route as Any2mdRouteImport } from './routes/any2md'
 import { Route as AlternativesRouteImport } from './routes/alternatives'
@@ -76,6 +83,23 @@ const ShowcaseRoute = ShowcaseRouteImport.update({
   path: '/showcase',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ShareHtmlFileWithTeacherRoute =
+  ShareHtmlFileWithTeacherRouteImport.update({
+    id: '/share-html-file-with-teacher',
+    path: '/share-html-file-with-teacher',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ShareHtmlFileOnLinkedinRoute = ShareHtmlFileOnLinkedinRouteImport.update({
+  id: '/share-html-file-on-linkedin',
+  path: '/share-html-file-on-linkedin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShareHtmlFileInGoogleDriveRoute =
+  ShareHtmlFileInGoogleDriveRouteImport.update({
+    id: '/share-html-file-in-google-drive',
+    path: '/share-html-file-in-google-drive',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const RhythmRoute = RhythmRouteImport.update({
   id: '/rhythm',
   path: '/rhythm',
@@ -111,6 +135,11 @@ const OutbreakRoute = OutbreakRouteImport.update({
   path: '/outbreak',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OneTimeViewHtmlLinkRoute = OneTimeViewHtmlLinkRouteImport.update({
+  id: '/one-time-view-html-link',
+  path: '/one-time-view-html-link',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const Md2htmlRoute = Md2htmlRouteImport.update({
   id: '/md2html',
   path: '/md2html',
@@ -119,6 +148,11 @@ const Md2htmlRoute = Md2htmlRouteImport.update({
 const MakeHtmlFileIntoWebsiteRoute = MakeHtmlFileIntoWebsiteRouteImport.update({
   id: '/make-html-file-into-website',
   path: '/make-html-file-into-website',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LostDogPosterInSpanishRoute = LostDogPosterInSpanishRouteImport.update({
+  id: '/lost-dog-poster-in-spanish',
+  path: '/lost-dog-poster-in-spanish',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LinksRoute = LinksRouteImport.update({
@@ -131,6 +165,12 @@ const IdphotoRoute = IdphotoRouteImport.update({
   path: '/idphoto',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HtmlPageThatDeletesItselfAfter24HoursRoute =
+  HtmlPageThatDeletesItselfAfter24HoursRouteImport.update({
+    id: '/html-page-that-deletes-itself-after-24-hours',
+    path: '/html-page-that-deletes-itself-after-24-hours',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const HostSingleHtmlRoute = HostSingleHtmlRouteImport.update({
   id: '/host-single-html',
   path: '/host-single-html',
@@ -169,6 +209,11 @@ const ContactRoute = ContactRouteImport.update({
 const ClaudeArtifactToLinkRoute = ClaudeArtifactToLinkRouteImport.update({
   id: '/claude-artifact-to-link',
   path: '/claude-artifact-to-link',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChatgptSitesExportCodeRoute = ChatgptSitesExportCodeRouteImport.update({
+  id: '/chatgpt-sites-export-code',
+  path: '/chatgpt-sites-export-code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BurnAfterReadingLinkRoute = BurnAfterReadingLinkRouteImport.update({
@@ -268,6 +313,7 @@ export interface FileRoutesByFullPath {
   '/alternatives': typeof AlternativesRoute
   '/any2md': typeof Any2mdRoute
   '/burn-after-reading-link': typeof BurnAfterReadingLinkRoute
+  '/chatgpt-sites-export-code': typeof ChatgptSitesExportCodeRoute
   '/claude-artifact-to-link': typeof ClaudeArtifactToLinkRoute
   '/contact': typeof ContactRoute
   '/cookie': typeof CookieRoute
@@ -276,10 +322,13 @@ export interface FileRoutesByFullPath {
   '/freetool': typeof FreetoolRoute
   '/games': typeof GamesRoute
   '/host-single-html': typeof HostSingleHtmlRoute
+  '/html-page-that-deletes-itself-after-24-hours': typeof HtmlPageThatDeletesItselfAfter24HoursRoute
   '/idphoto': typeof IdphotoRoute
   '/links': typeof LinksRoute
+  '/lost-dog-poster-in-spanish': typeof LostDogPosterInSpanishRoute
   '/make-html-file-into-website': typeof MakeHtmlFileIntoWebsiteRoute
   '/md2html': typeof Md2htmlRoute
+  '/one-time-view-html-link': typeof OneTimeViewHtmlLinkRoute
   '/outbreak': typeof OutbreakRoute
   '/papercut': typeof PapercutRoute
   '/petbadge': typeof PetbadgeRoute
@@ -287,6 +336,9 @@ export interface FileRoutesByFullPath {
   '/pomodoro': typeof PomodoroRoute
   '/privacy': typeof PrivacyRoute
   '/rhythm': typeof RhythmRoute
+  '/share-html-file-in-google-drive': typeof ShareHtmlFileInGoogleDriveRoute
+  '/share-html-file-on-linkedin': typeof ShareHtmlFileOnLinkedinRoute
+  '/share-html-file-with-teacher': typeof ShareHtmlFileWithTeacherRoute
   '/showcase': typeof ShowcaseRoute
   '/square': typeof SquareRoute
   '/temporary-link': typeof TemporaryLinkRoute
@@ -311,6 +363,7 @@ export interface FileRoutesByTo {
   '/alternatives': typeof AlternativesRoute
   '/any2md': typeof Any2mdRoute
   '/burn-after-reading-link': typeof BurnAfterReadingLinkRoute
+  '/chatgpt-sites-export-code': typeof ChatgptSitesExportCodeRoute
   '/claude-artifact-to-link': typeof ClaudeArtifactToLinkRoute
   '/contact': typeof ContactRoute
   '/cookie': typeof CookieRoute
@@ -319,10 +372,13 @@ export interface FileRoutesByTo {
   '/freetool': typeof FreetoolRoute
   '/games': typeof GamesRoute
   '/host-single-html': typeof HostSingleHtmlRoute
+  '/html-page-that-deletes-itself-after-24-hours': typeof HtmlPageThatDeletesItselfAfter24HoursRoute
   '/idphoto': typeof IdphotoRoute
   '/links': typeof LinksRoute
+  '/lost-dog-poster-in-spanish': typeof LostDogPosterInSpanishRoute
   '/make-html-file-into-website': typeof MakeHtmlFileIntoWebsiteRoute
   '/md2html': typeof Md2htmlRoute
+  '/one-time-view-html-link': typeof OneTimeViewHtmlLinkRoute
   '/outbreak': typeof OutbreakRoute
   '/papercut': typeof PapercutRoute
   '/petbadge': typeof PetbadgeRoute
@@ -330,6 +386,9 @@ export interface FileRoutesByTo {
   '/pomodoro': typeof PomodoroRoute
   '/privacy': typeof PrivacyRoute
   '/rhythm': typeof RhythmRoute
+  '/share-html-file-in-google-drive': typeof ShareHtmlFileInGoogleDriveRoute
+  '/share-html-file-on-linkedin': typeof ShareHtmlFileOnLinkedinRoute
+  '/share-html-file-with-teacher': typeof ShareHtmlFileWithTeacherRoute
   '/showcase': typeof ShowcaseRoute
   '/square': typeof SquareRoute
   '/temporary-link': typeof TemporaryLinkRoute
@@ -355,6 +414,7 @@ export interface FileRoutesById {
   '/alternatives': typeof AlternativesRoute
   '/any2md': typeof Any2mdRoute
   '/burn-after-reading-link': typeof BurnAfterReadingLinkRoute
+  '/chatgpt-sites-export-code': typeof ChatgptSitesExportCodeRoute
   '/claude-artifact-to-link': typeof ClaudeArtifactToLinkRoute
   '/contact': typeof ContactRoute
   '/cookie': typeof CookieRoute
@@ -363,10 +423,13 @@ export interface FileRoutesById {
   '/freetool': typeof FreetoolRoute
   '/games': typeof GamesRoute
   '/host-single-html': typeof HostSingleHtmlRoute
+  '/html-page-that-deletes-itself-after-24-hours': typeof HtmlPageThatDeletesItselfAfter24HoursRoute
   '/idphoto': typeof IdphotoRoute
   '/links': typeof LinksRoute
+  '/lost-dog-poster-in-spanish': typeof LostDogPosterInSpanishRoute
   '/make-html-file-into-website': typeof MakeHtmlFileIntoWebsiteRoute
   '/md2html': typeof Md2htmlRoute
+  '/one-time-view-html-link': typeof OneTimeViewHtmlLinkRoute
   '/outbreak': typeof OutbreakRoute
   '/papercut': typeof PapercutRoute
   '/petbadge': typeof PetbadgeRoute
@@ -374,6 +437,9 @@ export interface FileRoutesById {
   '/pomodoro': typeof PomodoroRoute
   '/privacy': typeof PrivacyRoute
   '/rhythm': typeof RhythmRoute
+  '/share-html-file-in-google-drive': typeof ShareHtmlFileInGoogleDriveRoute
+  '/share-html-file-on-linkedin': typeof ShareHtmlFileOnLinkedinRoute
+  '/share-html-file-with-teacher': typeof ShareHtmlFileWithTeacherRoute
   '/showcase': typeof ShowcaseRoute
   '/square': typeof SquareRoute
   '/temporary-link': typeof TemporaryLinkRoute
@@ -400,6 +466,7 @@ export interface FileRouteTypes {
     | '/alternatives'
     | '/any2md'
     | '/burn-after-reading-link'
+    | '/chatgpt-sites-export-code'
     | '/claude-artifact-to-link'
     | '/contact'
     | '/cookie'
@@ -408,10 +475,13 @@ export interface FileRouteTypes {
     | '/freetool'
     | '/games'
     | '/host-single-html'
+    | '/html-page-that-deletes-itself-after-24-hours'
     | '/idphoto'
     | '/links'
+    | '/lost-dog-poster-in-spanish'
     | '/make-html-file-into-website'
     | '/md2html'
+    | '/one-time-view-html-link'
     | '/outbreak'
     | '/papercut'
     | '/petbadge'
@@ -419,6 +489,9 @@ export interface FileRouteTypes {
     | '/pomodoro'
     | '/privacy'
     | '/rhythm'
+    | '/share-html-file-in-google-drive'
+    | '/share-html-file-on-linkedin'
+    | '/share-html-file-with-teacher'
     | '/showcase'
     | '/square'
     | '/temporary-link'
@@ -443,6 +516,7 @@ export interface FileRouteTypes {
     | '/alternatives'
     | '/any2md'
     | '/burn-after-reading-link'
+    | '/chatgpt-sites-export-code'
     | '/claude-artifact-to-link'
     | '/contact'
     | '/cookie'
@@ -451,10 +525,13 @@ export interface FileRouteTypes {
     | '/freetool'
     | '/games'
     | '/host-single-html'
+    | '/html-page-that-deletes-itself-after-24-hours'
     | '/idphoto'
     | '/links'
+    | '/lost-dog-poster-in-spanish'
     | '/make-html-file-into-website'
     | '/md2html'
+    | '/one-time-view-html-link'
     | '/outbreak'
     | '/papercut'
     | '/petbadge'
@@ -462,6 +539,9 @@ export interface FileRouteTypes {
     | '/pomodoro'
     | '/privacy'
     | '/rhythm'
+    | '/share-html-file-in-google-drive'
+    | '/share-html-file-on-linkedin'
+    | '/share-html-file-with-teacher'
     | '/showcase'
     | '/square'
     | '/temporary-link'
@@ -486,6 +566,7 @@ export interface FileRouteTypes {
     | '/alternatives'
     | '/any2md'
     | '/burn-after-reading-link'
+    | '/chatgpt-sites-export-code'
     | '/claude-artifact-to-link'
     | '/contact'
     | '/cookie'
@@ -494,10 +575,13 @@ export interface FileRouteTypes {
     | '/freetool'
     | '/games'
     | '/host-single-html'
+    | '/html-page-that-deletes-itself-after-24-hours'
     | '/idphoto'
     | '/links'
+    | '/lost-dog-poster-in-spanish'
     | '/make-html-file-into-website'
     | '/md2html'
+    | '/one-time-view-html-link'
     | '/outbreak'
     | '/papercut'
     | '/petbadge'
@@ -505,6 +589,9 @@ export interface FileRouteTypes {
     | '/pomodoro'
     | '/privacy'
     | '/rhythm'
+    | '/share-html-file-in-google-drive'
+    | '/share-html-file-on-linkedin'
+    | '/share-html-file-with-teacher'
     | '/showcase'
     | '/square'
     | '/temporary-link'
@@ -530,6 +617,7 @@ export interface RootRouteChildren {
   AlternativesRoute: typeof AlternativesRoute
   Any2mdRoute: typeof Any2mdRoute
   BurnAfterReadingLinkRoute: typeof BurnAfterReadingLinkRoute
+  ChatgptSitesExportCodeRoute: typeof ChatgptSitesExportCodeRoute
   ClaudeArtifactToLinkRoute: typeof ClaudeArtifactToLinkRoute
   ContactRoute: typeof ContactRoute
   CookieRoute: typeof CookieRoute
@@ -538,10 +626,13 @@ export interface RootRouteChildren {
   FreetoolRoute: typeof FreetoolRoute
   GamesRoute: typeof GamesRoute
   HostSingleHtmlRoute: typeof HostSingleHtmlRoute
+  HtmlPageThatDeletesItselfAfter24HoursRoute: typeof HtmlPageThatDeletesItselfAfter24HoursRoute
   IdphotoRoute: typeof IdphotoRoute
   LinksRoute: typeof LinksRoute
+  LostDogPosterInSpanishRoute: typeof LostDogPosterInSpanishRoute
   MakeHtmlFileIntoWebsiteRoute: typeof MakeHtmlFileIntoWebsiteRoute
   Md2htmlRoute: typeof Md2htmlRoute
+  OneTimeViewHtmlLinkRoute: typeof OneTimeViewHtmlLinkRoute
   OutbreakRoute: typeof OutbreakRoute
   PapercutRoute: typeof PapercutRoute
   PetbadgeRoute: typeof PetbadgeRoute
@@ -549,6 +640,9 @@ export interface RootRouteChildren {
   PomodoroRoute: typeof PomodoroRoute
   PrivacyRoute: typeof PrivacyRoute
   RhythmRoute: typeof RhythmRoute
+  ShareHtmlFileInGoogleDriveRoute: typeof ShareHtmlFileInGoogleDriveRoute
+  ShareHtmlFileOnLinkedinRoute: typeof ShareHtmlFileOnLinkedinRoute
+  ShareHtmlFileWithTeacherRoute: typeof ShareHtmlFileWithTeacherRoute
   ShowcaseRoute: typeof ShowcaseRoute
   SquareRoute: typeof SquareRoute
   TemporaryLinkRoute: typeof TemporaryLinkRoute
@@ -600,6 +694,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShowcaseRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/share-html-file-with-teacher': {
+      id: '/share-html-file-with-teacher'
+      path: '/share-html-file-with-teacher'
+      fullPath: '/share-html-file-with-teacher'
+      preLoaderRoute: typeof ShareHtmlFileWithTeacherRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/share-html-file-on-linkedin': {
+      id: '/share-html-file-on-linkedin'
+      path: '/share-html-file-on-linkedin'
+      fullPath: '/share-html-file-on-linkedin'
+      preLoaderRoute: typeof ShareHtmlFileOnLinkedinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/share-html-file-in-google-drive': {
+      id: '/share-html-file-in-google-drive'
+      path: '/share-html-file-in-google-drive'
+      fullPath: '/share-html-file-in-google-drive'
+      preLoaderRoute: typeof ShareHtmlFileInGoogleDriveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/rhythm': {
       id: '/rhythm'
       path: '/rhythm'
@@ -649,6 +764,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OutbreakRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/one-time-view-html-link': {
+      id: '/one-time-view-html-link'
+      path: '/one-time-view-html-link'
+      fullPath: '/one-time-view-html-link'
+      preLoaderRoute: typeof OneTimeViewHtmlLinkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/md2html': {
       id: '/md2html'
       path: '/md2html'
@@ -663,6 +785,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MakeHtmlFileIntoWebsiteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lost-dog-poster-in-spanish': {
+      id: '/lost-dog-poster-in-spanish'
+      path: '/lost-dog-poster-in-spanish'
+      fullPath: '/lost-dog-poster-in-spanish'
+      preLoaderRoute: typeof LostDogPosterInSpanishRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/links': {
       id: '/links'
       path: '/links'
@@ -675,6 +804,13 @@ declare module '@tanstack/react-router' {
       path: '/idphoto'
       fullPath: '/idphoto'
       preLoaderRoute: typeof IdphotoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/html-page-that-deletes-itself-after-24-hours': {
+      id: '/html-page-that-deletes-itself-after-24-hours'
+      path: '/html-page-that-deletes-itself-after-24-hours'
+      fullPath: '/html-page-that-deletes-itself-after-24-hours'
+      preLoaderRoute: typeof HtmlPageThatDeletesItselfAfter24HoursRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/host-single-html': {
@@ -731,6 +867,13 @@ declare module '@tanstack/react-router' {
       path: '/claude-artifact-to-link'
       fullPath: '/claude-artifact-to-link'
       preLoaderRoute: typeof ClaudeArtifactToLinkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chatgpt-sites-export-code': {
+      id: '/chatgpt-sites-export-code'
+      path: '/chatgpt-sites-export-code'
+      fullPath: '/chatgpt-sites-export-code'
+      preLoaderRoute: typeof ChatgptSitesExportCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/burn-after-reading-link': {
@@ -866,6 +1009,7 @@ const rootRouteChildren: RootRouteChildren = {
   AlternativesRoute: AlternativesRoute,
   Any2mdRoute: Any2mdRoute,
   BurnAfterReadingLinkRoute: BurnAfterReadingLinkRoute,
+  ChatgptSitesExportCodeRoute: ChatgptSitesExportCodeRoute,
   ClaudeArtifactToLinkRoute: ClaudeArtifactToLinkRoute,
   ContactRoute: ContactRoute,
   CookieRoute: CookieRoute,
@@ -874,10 +1018,14 @@ const rootRouteChildren: RootRouteChildren = {
   FreetoolRoute: FreetoolRoute,
   GamesRoute: GamesRoute,
   HostSingleHtmlRoute: HostSingleHtmlRoute,
+  HtmlPageThatDeletesItselfAfter24HoursRoute:
+    HtmlPageThatDeletesItselfAfter24HoursRoute,
   IdphotoRoute: IdphotoRoute,
   LinksRoute: LinksRoute,
+  LostDogPosterInSpanishRoute: LostDogPosterInSpanishRoute,
   MakeHtmlFileIntoWebsiteRoute: MakeHtmlFileIntoWebsiteRoute,
   Md2htmlRoute: Md2htmlRoute,
+  OneTimeViewHtmlLinkRoute: OneTimeViewHtmlLinkRoute,
   OutbreakRoute: OutbreakRoute,
   PapercutRoute: PapercutRoute,
   PetbadgeRoute: PetbadgeRoute,
@@ -885,6 +1033,9 @@ const rootRouteChildren: RootRouteChildren = {
   PomodoroRoute: PomodoroRoute,
   PrivacyRoute: PrivacyRoute,
   RhythmRoute: RhythmRoute,
+  ShareHtmlFileInGoogleDriveRoute: ShareHtmlFileInGoogleDriveRoute,
+  ShareHtmlFileOnLinkedinRoute: ShareHtmlFileOnLinkedinRoute,
+  ShareHtmlFileWithTeacherRoute: ShareHtmlFileWithTeacherRoute,
   ShowcaseRoute: ShowcaseRoute,
   SquareRoute: SquareRoute,
   TemporaryLinkRoute: TemporaryLinkRoute,

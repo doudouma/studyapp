@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ClipboardPaste, FileUp, Link2, ChevronDown, Loader2, ArrowRight } from "lucide-react";
 import { AppNav } from "~/components/HomeHeader";
 import { AppFooter } from "~/components/AppFooter";
+import { GuideLinksSection } from "~/components/GuideLanding";
 import { DropZone } from "~/components/DropZone";
 import { SuccessCard } from "~/components/SuccessCard";
 import { Button } from "~/components/ui/button";
@@ -367,6 +368,9 @@ function HostSingleHtmlPage() {
             </div>
           </div>
         </section>
+
+        {/* Sharing guides */}
+        <GuideLinksSection title="Sharing an HTML file: quick guides" />
 
         {/* FAQ */}
         <section className="mx-auto max-w-3xl px-6 pb-20">

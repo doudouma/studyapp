@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Flame, Eye, Clock, Zap, Link2, ChevronDown } from "lucide-react";
 import { AppNav } from "~/components/HomeHeader";
 import { AppFooter } from "~/components/AppFooter";
+import { GuideLinksSection } from "~/components/GuideLanding";
 import { useTranslation } from "react-i18next";
 import i18n from "~/lib/i18n";
 import { withLangPrefix, currentLang, BASE_URL, DEFAULT_OG_IMAGE } from "~/lib/seo";
@@ -152,6 +153,10 @@ function BurnPage() {
             </div>
           </div>
         </section>
+        <GuideLinksSection
+          title="One-time link guides"
+          only={["/one-time-view-html-link", "/html-page-that-deletes-itself-after-24-hours"]}
+        />
       </main>
       <AppFooter />
     </div>

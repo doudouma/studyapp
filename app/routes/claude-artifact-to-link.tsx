@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ClipboardCopy, ClipboardPaste, Link2, ChevronDown, Loader2, ArrowRight } from "lucide-react";
 import { AppNav } from "~/components/HomeHeader";
 import { AppFooter } from "~/components/AppFooter";
+import { GuideLinksSection } from "~/components/GuideLanding";
 import { DropZone } from "~/components/DropZone";
 import { SuccessCard } from "~/components/SuccessCard";
 import { Button } from "~/components/ui/button";
@@ -308,6 +309,10 @@ function ClaudeArtifactPage() {
             ))}
           </div>
         </section>
+        <GuideLinksSection
+          title="AI sharing guides"
+          only={["/chatgpt-sites-export-code", "/share-html-file-on-linkedin", "/share-html-file-with-teacher"]}
+        />
       </main>
       <AppFooter />
     </div>

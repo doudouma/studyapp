@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ClipboardPaste, FileUp, TimerOff, ChevronDown, Loader2, ArrowRight } from "lucide-react";
 import { AppNav } from "~/components/HomeHeader";
 import { AppFooter } from "~/components/AppFooter";
+import { GuideLinksSection } from "~/components/GuideLanding";
 import { DropZone } from "~/components/DropZone";
 import { SuccessCard } from "~/components/SuccessCard";
 import { ExpiryOptions } from "~/components/ExpiryOptions";
@@ -319,6 +320,11 @@ function TemporaryLinkPage() {
             </p>
           </div>
         </section>
+
+        <GuideLinksSection
+          title="Expiring page guides"
+          only={["/html-page-that-deletes-itself-after-24-hours", "/one-time-view-html-link"]}
+        />
 
         {/* FAQ */}
         <section className="mx-auto max-w-3xl px-6 pb-20">

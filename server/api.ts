@@ -55,7 +55,7 @@ api.onError((err, c) => {
 // Every URL advertises its hreflang alternates via <xhtml:link> so search
 // engines know the language-region correspondence.
 
-const STATIC_PAGES: { loc: string; changefreq: string; priority: string; lastmod?: string }[] = [
+const STATIC_PAGES: { loc: string; changefreq: string; priority: string; lastmod?: string; enOnly?: boolean }[] = [
   { loc: "/", changefreq: "daily", priority: "1.0" },
   { loc: "/square", changefreq: "hourly", priority: "0.9" },
   { loc: "/showcase", changefreq: "weekly", priority: "0.8" },
@@ -84,6 +84,14 @@ const STATIC_PAGES: { loc: string; changefreq: string; priority: string; lastmod
   // the sitemap and marked noindex (see app/routes/links.tsx).
   { loc: "/burn-after-reading-link", changefreq: "weekly", priority: "0.8" },
   { loc: "/temporary-link", changefreq: "weekly", priority: "0.8" },
+  // English-only SEO guide pages (see app/features/guides/content.ts)
+  { loc: "/share-html-file-on-linkedin", changefreq: "monthly", priority: "0.8", lastmod: "2026-12-26", enOnly: true },
+  { loc: "/share-html-file-with-teacher", changefreq: "monthly", priority: "0.8", lastmod: "2026-12-26", enOnly: true },
+  { loc: "/share-html-file-in-google-drive", changefreq: "monthly", priority: "0.8", lastmod: "2026-12-26", enOnly: true },
+  { loc: "/one-time-view-html-link", changefreq: "monthly", priority: "0.8", lastmod: "2026-12-26", enOnly: true },
+  { loc: "/html-page-that-deletes-itself-after-24-hours", changefreq: "monthly", priority: "0.8", lastmod: "2026-12-26", enOnly: true },
+  { loc: "/lost-dog-poster-in-spanish", changefreq: "monthly", priority: "0.8", lastmod: "2026-12-26", enOnly: true },
+  { loc: "/chatgpt-sites-export-code", changefreq: "monthly", priority: "0.8", lastmod: "2026-12-26", enOnly: true },
   { loc: "/pomodoro", changefreq: "weekly", priority: "0.6" },
   { loc: "/rhythm", changefreq: "weekly", priority: "0.6" },
   { loc: "/petsafe", changefreq: "weekly", priority: "0.7" },
@@ -248,8 +256,9 @@ api.get("/sitemap.xml", (c) => {
 });
 
 // hreflang alternates for a static page (one <xhtml:link> per language + x-default)
-function alternateLinksXml(basePath: string): string {
-  const lines = LANGS.map(
+function alternateLinksXml(basePath: string, enOnly = false): string {
+  const langs = enOnly ? ([DEFAULT_LANG] as const) : LANGS;
+  const lines = langs.map(
     (l) =>
       `\n    <xhtml:link rel="alternate" hreflang="${getBcp47(l)}" href="${BASE_URL}${withLangPrefix(l, basePath)}"/>`
   );
@@ -286,14 +295,15 @@ function caseAlternateLinksXml(slug: string, locales: ShowcaseLocale[]): string 
 }
 
 async function buildLangSitemap(lang: Lang): Promise<string> {
-  const urls: string[] = STATIC_PAGES.map((p) => {
+  const sitemapPages = STATIC_PAGES.filter((p) => !p.enOnly || lang === "en");
+  const urls: string[] = sitemapPages.map((p) => {
     const loc = `${BASE_URL}${withLangPrefix(lang, p.loc)}`;
     const lastmod = p.lastmod ? `\n    <lastmod>${p.lastmod}</lastmod>` : "";
     return `
   <url>
     <loc>${loc}</loc>${lastmod}
     <changefreq>${p.changefreq}</changefreq>
-    <priority>${p.priority}</priority>${alternateLinksXml(p.loc)}
+    <priority>${p.priority}</priority>${alternateLinksXml(p.loc, p.enOnly)}
   </url>`;
   });
 

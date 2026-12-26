@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronDown, Globe, Link2, Store } from "lucide-react";
 import { AppNav } from "~/components/HomeHeader";
 import { AppFooter } from "~/components/AppFooter";
+import { GuideLinksSection } from "~/components/GuideLanding";
 import { buttonVariants } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import { useTranslation } from "react-i18next";
@@ -218,6 +219,15 @@ function MakeHtmlWebsitePage() {
             ))}
           </div>
         </section>
+
+        <GuideLinksSection
+          title="Share your HTML file"
+          only={[
+            "/share-html-file-with-teacher",
+            "/share-html-file-in-google-drive",
+            "/share-html-file-on-linkedin",
+          ]}
+        />
 
         {/* CTA */}
         <section className="mx-auto max-w-3xl px-6 pb-20">

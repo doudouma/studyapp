@@ -4,6 +4,7 @@ import { getCompetitor } from "~/features/alternatives/data";
 import { getCaseLocales } from "@shared/showcase";
 import type { ShowcaseLocale } from "@shared/types/showcase";
 import { getQuestionLocales, getQuestionSlugs } from "@shared/questions";
+import { ENGLISH_ONLY_PATHS, GUIDE_PAGES_BY_PATH } from "~/features/guides/content";
 import {
   DEFAULT_QUESTION_LOCALE,
   QUESTION_LOCALES,
@@ -50,6 +51,9 @@ export function currentLang(): Lang {
 const CASE_PATH_RE = /^\/showcase\/([a-z0-9-]+)$/;
 const QUESTION_PATH_RE = /^\/100-questions(?:\/([a-z0-9-]+))?$/;
 
+/** SEO guide pages are English-only; non-en paths canonicalize to the en URL. */
+const ENGLISH_ONLY_PATH_SET = new Set(ENGLISH_ONLY_PATHS);
+
 /**
  * 「100 个问题」页面的实际可用语言。
  * 列表页取所有文章语言的并集；详情页取该文章已有翻译。
@@ -80,6 +84,9 @@ export function caseSlugFromPath(basePath: string): string | null {
  * 只依赖「该案例有哪些语言」（同步索引），不需要加载正文。
  */
 export function canonicalPathFor(basePath: string, lang: Lang): string {
+  if (ENGLISH_ONLY_PATH_SET.has(basePath)) {
+    return withLangPrefix(DEFAULT_LANG, basePath);
+  }
   const qLocales = questionLocalesForPath(basePath);
   if (qLocales) {
     const loc = qLocales.includes(lang as QuestionLocale)
@@ -100,6 +107,9 @@ export function canonicalPathFor(basePath: string, lang: Lang): string {
  * 等于告诉搜索引擎那些页面是独立语言版本，而它们内容其实是英文。
  */
 export function hreflangLinksForPath(basePath: string): HeadLink[] {
+  if (ENGLISH_ONLY_PATH_SET.has(basePath)) {
+    return buildHreflangLinksFor(basePath, [DEFAULT_LANG]);
+  }
   const qLocales = questionLocalesForPath(basePath);
   if (qLocales) {
     if (qLocales.length === 0) return [];
@@ -139,6 +149,16 @@ function pageKeys(basePath: string): {
   nameText?: string;
   descText?: string;
 } {
+  const guide = GUIDE_PAGES_BY_PATH[basePath];
+  if (guide) {
+    return {
+      name: guide.metaTitle,
+      desc: guide.metaDescription,
+      nameText: guide.h1,
+      descText: guide.metaDescription,
+    };
+  }
+
   const aiBookPage = basePath.startsWith("/ai-books/")
     ? getAiBookPage(basePath.slice("/ai-books/".length))
     : undefined;
