@@ -211,6 +211,12 @@ describe("renderCaseBody", () => {
     expect(html.match(/<img\b[^>]*not-in-table[^>]*>/)?.[0]).not.toContain("width=");
   });
 
+  it("marks tall infographic images so CSS can cap their display width", () => {
+    const html = renderCaseBody("![](/showcase/game-art-archive-01.webp)");
+    expect(html).toContain('class="sc-md-tall"');
+    expect(html).toContain('width="1364" height="4092"');
+  });
+
   // 新增案例素材后如果忘了跑 scripts/gen-showcase-image-sizes.mjs，这条会失败
   it("covers every locally referenced image (body + cover) in the size table", async () => {
     const check = (owner: string, src: string) =>

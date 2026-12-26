@@ -476,6 +476,10 @@ select.input-comic { cursor: pointer; }
   border: 1px solid #cfcfcf;
   border-radius: 8px;
 }
+/* 超长竖版信息图：限制展示宽度，保留足够像素密度，避免高分屏上放大发虚 */
+.sc-md img.sc-md-tall {
+  max-width: 600px;
+}
 
 /* 提示词代码块：终端风可横向滚动的 pre */
 .sc-md pre {

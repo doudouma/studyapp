@@ -99,7 +99,11 @@ function enhanceImages(html: string): string {
       attrs.push('loading="lazy"', 'decoding="async"');
     }
     const size = src ? SHOWCASE_IMAGE_SIZES[src] : undefined;
-    if (size) attrs.push(`width="${size.w}"`, `height="${size.h}"`);
+    if (size) {
+      attrs.push(`width="${size.w}"`, `height="${size.h}"`);
+      // 超长竖版信息图不用正文最大宽度铺满，避免高 DPI 下被放大发虚
+      if (size.h / size.w >= 2) attrs.push('class="sc-md-tall"');
+    }
     if (attrs.length === 0) return tag;
     // img 是 void 元素，去掉可选的 "/>" 斜杠后统一以 ">" 收尾
     return tag.replace(/\s*\/?>$/, ` ${attrs.join(" ")}>`);
