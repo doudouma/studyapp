@@ -298,15 +298,16 @@ describe("detectWithAi", () => {
     expect(result.action).toBe("flagged");
   });
 
-  it("fails open when the model errors", async () => {
-    const ai = {
-      run: async () => {
-        throw new Error("inference failed");
-      },
-    } as unknown as AiStub;
+  it("marks pending when both models error", async () => {
+    const run = vi.fn(async () => {
+      throw new Error("inference failed");
+    });
+    const ai = { run } as unknown as AiStub;
     const result = await detectWithAi(ai, BRAND_LOGIN);
-    expect(result.safe).toBe(true);
+    expect(result.safe).toBe(false);
     expect(result.verdict).toBe("unavailable");
+    expect(result.action).toBe("pending");
+    expect(run).toHaveBeenCalledTimes(2);
   });
 
   it("falls back to the secondary model when the primary model is retired", async () => {
@@ -346,12 +347,18 @@ describe("detectWithAi", () => {
     expect(result.action).toBe("flagged");
   });
 
-  it("handles model responses without a `response` field", async () => {
+  it("marks pending when model responses are unparseable", async () => {
     const { ai } = stubAi({ result: { verdict: "safe" } });
-    expect((await detectWithAi(ai, BENIGN_PAGE)).safe).toBe(true);
+    const first = await detectWithAi(ai, BENIGN_PAGE);
+    expect(first.safe).toBe(false);
+    expect(first.verdict).toBe("unavailable");
+    expect(first.action).toBe("pending");
 
     const { ai: aiNull } = stubAi(null);
-    expect((await detectWithAi(aiNull, BENIGN_PAGE)).safe).toBe(true);
+    const second = await detectWithAi(aiNull, BENIGN_PAGE);
+    expect(second.safe).toBe(false);
+    expect(second.verdict).toBe("unavailable");
+    expect(second.action).toBe("pending");
   });
 
   it("parses an object response", async () => {
@@ -361,15 +368,40 @@ describe("detectWithAi", () => {
     expect(result.blockedBy).toBe("ai");
   });
 
-  it("fails open when inference hangs past the timeout", async () => {
+  it("marks pending when both models hang past the timeout", async () => {
     vi.useFakeTimers();
     try {
-      const ai = { run: () => new Promise(() => {}) } as unknown as AiStub;
+      const run = vi.fn(() => new Promise(() => {}));
+      const ai = { run } as unknown as AiStub;
       const pending = detectWithAi(ai, BENIGN_PAGE);
-      await vi.advanceTimersByTimeAsync(8000);
+      await vi.advanceTimersByTimeAsync(12000);
+      const result = await pending;
+      expect(result.safe).toBe(false);
+      expect(result.verdict).toBe("unavailable");
+      expect(result.action).toBe("pending");
+      expect(run).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("falls back to the secondary model when the primary model times out", async () => {
+    vi.useFakeTimers();
+    try {
+      const calls: string[] = [];
+      const ai = {
+        run: (model: string) => {
+          calls.push(model);
+          if (calls.length === 1) return new Promise(() => {});
+          return Promise.resolve({ response: '{"verdict":"safe","confidence":90,"reason":"ok"}' });
+        },
+      } as unknown as AiStub;
+      const pending = detectWithAi(ai, BENIGN_PAGE);
+      await vi.advanceTimersByTimeAsync(6000);
       const result = await pending;
       expect(result.safe).toBe(true);
-      expect(result.verdict).toBe("unavailable");
+      expect(calls).toHaveLength(2);
+      expect(calls[1]).toContain("mistral");
     } finally {
       vi.useRealTimers();
     }

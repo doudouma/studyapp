@@ -1,4 +1,4 @@
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, sql } from "drizzle-orm";
 import { createDb } from "../../db";
 import { page, user } from "../../db/schema";
 
@@ -43,7 +43,17 @@ export async function listSharedPages(
     })
     .from(page)
     .leftJoin(user, eq(page.userId, user.id))
-    .where(eq(page.isSharedToSquare, true))
+    // 最新一次审核为 pending 的页面暂不在广场展示（审核恢复后自动重新出现）
+    .where(
+      and(
+        eq(page.isSharedToSquare, true),
+        sql`NOT EXISTS (
+          SELECT 1 FROM scan_log sl
+          WHERE sl.id = (SELECT MAX(sl2.id) FROM scan_log sl2 WHERE sl2.page_id = ${page.id})
+            AND sl.status = 'pending'
+        )`
+      )
+    )
     .orderBy(desc(page.sharedAt))
     .limit(limit + 1)
     .offset(offset);

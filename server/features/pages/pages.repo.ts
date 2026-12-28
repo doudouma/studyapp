@@ -255,6 +255,29 @@ export async function markPageBurned(
     .where(eq(page.id, pageId));
 }
 
+/**
+ * 最新一次审核为 pending 的活跃页面 id（供 cron 重审恢复）。
+ * 广场展示同样以「最新审核不是 pending」为条件，见 square.repo.ts。
+ */
+export async function listPendingReviewPages(d1: D1Database, limit = 10): Promise<string[]> {
+  const db = createDb(d1);
+  const rows = await db
+    .select({ id: page.id })
+    .from(page)
+    .where(
+      and(
+        eq(page.state, "active"),
+        sql`EXISTS (
+          SELECT 1 FROM scan_log sl
+          WHERE sl.id = (SELECT MAX(sl2.id) FROM scan_log sl2 WHERE sl2.page_id = ${page.id})
+            AND sl.status = 'pending'
+        )`
+      )
+    )
+    .limit(limit);
+  return rows.map((r) => r.id);
+}
+
 export interface ExpiredPageRow {
   id: string;
   userId: string | null;

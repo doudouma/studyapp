@@ -191,8 +191,8 @@ export const uploadLog = sqliteTable("upload_log", {
 export const scanLog = sqliteTable("scan_log", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   pageId: text("page_id").notNull(),
-  status: text("status").notNull(),           // approved / blocked / error
-  reason: text("reason"),                     // regex / phishing / ai
+  status: text("status").notNull(),           // approved / blocked / error / pending
+  reason: text("reason"),                     // regex / phishing / ai / ai_unavailable
   threats: text("threats"),                   // 威胁详情 JSON
   htmlLength: integer("html_length"),
   isAnonymous: integer("is_anonymous", { mode: "boolean" }).notNull().default(false),

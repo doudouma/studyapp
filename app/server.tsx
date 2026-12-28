@@ -286,6 +286,15 @@ export async function scheduled(_event: ScheduledEvent, env: Bindings, _ctx: Exe
       console.error("[cron] expired page burn failed:", err);
     }
 
+    // 重审 AI 审核不可用期间被标记 pending 的页面（通过则自动恢复广场展示）
+    try {
+      const { rescanPendingPages } = await import("./../server/features/pages/pages.service");
+      const { scanned } = await rescanPendingPages({ d1: env.D1, bucket: env.BUCKET, ai: env.AI }, 10);
+      console.log(`[cron] rescanned ${scanned} pending page(s)`);
+    } catch (err) {
+      console.error("[cron] pending rescan failed:", err);
+    }
+
     try {
       const { deleteOldBurnEvents } = await import("./../server/features/pages/pages.repo");
       const cutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;

@@ -138,7 +138,7 @@ export async function deleteOldUploadLogs(
 
 export interface ScanLogEntry {
   pageId: string;
-  status: "approved" | "blocked" | "error";
+  status: "approved" | "blocked" | "error" | "pending";
   reason?: string | null;
   threats?: string | null;
   htmlLength?: number | null;

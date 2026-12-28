@@ -45,6 +45,7 @@ import {
   countPermanentPages,
   claimPageView,
   markPageBurned,
+  listPendingReviewPages,
   insertBurnEvent,
   listExpiredActivePages,
   listUserPages,
@@ -783,6 +784,29 @@ export async function scanHtmlInBackground(
         score: aiResult.signals.score,
         model: aiResult.model,
       });
+      // AI 不可用（超时/模型下线/无法解析）：标记待审。
+      // 页面与分享设置/缩略图保持不变；广场查询会排除「最新审核为 pending」的页面，
+      // 等 cron / 再次编辑重审通过后自动恢复展示（不会因短暂故障永久丢失分享）。
+      if (aiResult.action === "pending") {
+        log.warn("AI 审核不可用，标记待审", {
+          pageId,
+          verdict: aiResult.verdict,
+          confidence: aiResult.confidence,
+          model: aiResult.model,
+          reason: aiResult.reason,
+        });
+        if (ctx.d1) {
+          await insertScanLog(ctx.d1, {
+            pageId,
+            status: "pending",
+            reason: "ai_unavailable",
+            threats: JSON.stringify(aiResult),
+            htmlLength: html.length,
+            isAnonymous,
+          });
+        }
+        return;
+      }
       if (!aiResult.safe) {
         const reason = aiResult.blockedBy === "heuristic" ? "phishing" : "ai";
         log.warn("审核不通过", {
@@ -826,6 +850,29 @@ export async function scanHtmlInBackground(
       });
     }
   }
+}
+
+/**
+ * 重审最新的 AI 审核为 pending 的页面（由每日 cron 调用）。
+ * 重审通过后写入 approved，广场查询会自动恢复展示；仍不可用则保持 pending。
+ */
+export async function rescanPendingPages(ctx: ScanContext, limit = 10): Promise<{ scanned: number }> {
+  if (!ctx.d1 || !ctx.bucket) return { scanned: 0 };
+  const ids = await listPendingReviewPages(ctx.d1, limit);
+  let scanned = 0;
+  for (const id of ids) {
+    try {
+      let obj = await ctx.bucket.get(`${id}.html`);
+      if (!obj) obj = await ctx.bucket.get(`${id}/index.html`);
+      if (!obj) continue;
+      const html = await obj.text();
+      await scanHtmlInBackground(ctx, id, html, false);
+      scanned++;
+    } catch (e) {
+      log.error("待审页面重审失败", { pageId: id, error: String(e) });
+    }
+  }
+  return { scanned };
 }
 
 /** 删除页面的所有资源（R2 + D1） */

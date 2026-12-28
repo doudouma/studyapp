@@ -21,6 +21,7 @@ vi.mock("../server/features/pages/pages.repo", () => ({
   getPageIdBySlug: vi.fn(),
   getPageMeta: vi.fn(),
   incrementPageViewCount: vi.fn(),
+  listPendingReviewPages: vi.fn(),
 }));
 
 vi.mock("../server/features/admin/upload-log.repo", () => ({
@@ -29,11 +30,11 @@ vi.mock("../server/features/admin/upload-log.repo", () => ({
   getLatestBlockedScan: vi.fn(),
 }));
 
-import { scanHtmlInBackground, serveUserPage } from "../server/features/pages/pages.service";
+import { scanHtmlInBackground, serveUserPage, rescanPendingPages } from "../server/features/pages/pages.service";
 import type { AiScanResult } from "../server/features/pages/html-guard";
 import { detectAndSanitizeHtml, extractDomains, checkDomainsWithPhishDestroy, detectWithAi } from "../server/features/pages/html-guard";
 import { deletePageObjects, deleteTmpByBucketId } from "../server/features/pages/pages.storage";
-import { deletePageRecord } from "../server/features/pages/pages.repo";
+import { deletePageRecord, listPendingReviewPages } from "../server/features/pages/pages.repo";
 import { insertScanLog, getLatestBlockedScan } from "../server/features/admin/upload-log.repo";
 
 const mockDetect = vi.mocked(detectAndSanitizeHtml);
@@ -43,6 +44,7 @@ const mockAi = vi.mocked(detectWithAi);
 const mockDeletePageObjects = vi.mocked(deletePageObjects);
 const mockDeleteTmp = vi.mocked(deleteTmpByBucketId);
 const mockDeleteRecord = vi.mocked(deletePageRecord);
+const mockListPending = vi.mocked(listPendingReviewPages);
 const mockInsertScanLog = vi.mocked(insertScanLog);
 const mockGetBlocked = vi.mocked(getLatestBlockedScan);
 
@@ -278,6 +280,30 @@ describe("scanHtmlInBackground", () => {
       expect(mockDeletePageObjects).toHaveBeenCalledWith(bucket, "abc1234");
       expect(mockDeleteRecord).toHaveBeenCalledWith(d1, "abc1234");
     });
+
+    it("AI 审核不可用（超时/模型失败）时标记待审，保留页面与分享设置", async () => {
+      mockDetect.mockReturnValue({ safe: true, threats: [], sanitizedHtml: "<p>ok</p>" });
+      mockExtract.mockReturnValue([]);
+      mockAi.mockResolvedValue({
+        ...AI_BLOCK,
+        safe: false,
+        verdict: "unavailable",
+        confidence: 0,
+        reason: "ai unavailable: ai timeout",
+        action: "pending",
+      });
+
+      await scanHtmlInBackground({ bucket, d1, ai }, "abc1234", "<p>content</p>", false);
+
+      expect(mockDeletePageObjects).not.toHaveBeenCalled();
+      expect(mockDeleteRecord).not.toHaveBeenCalled();
+      expect(mockInsertScanLog).toHaveBeenCalledWith(
+        d1,
+        expect.objectContaining({ status: "pending", reason: "ai_unavailable" })
+      );
+      // 不再永久取消分享/删缩略图：广场查询按最新审核状态临时隐藏，重审通过后自动恢复
+      expect(mockInsertScanLog).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("容错", () => {
@@ -301,6 +327,39 @@ describe("scanHtmlInBackground", () => {
         scanHtmlInBackground({ bucket, d1 }, "abc1234", "<iframe>", false)
       ).resolves.not.toThrow();
     });
+  });
+});
+
+describe("rescanPendingPages", () => {
+  it("读取待审页面 HTML 重审：通过后写入 approved 恢复广场展示", async () => {
+    mockListPending.mockResolvedValue(["p1"]);
+    mockDetect.mockReturnValue({ safe: true, threats: [], sanitizedHtml: "<p>ok</p>" });
+    mockExtract.mockReturnValue([]);
+    mockAi.mockResolvedValue({
+      ...AI_BLOCK,
+      safe: true,
+      verdict: "safe",
+      confidence: 95,
+      reason: "ok",
+      action: "none",
+    });
+    const bucket = { get: vi.fn().mockResolvedValue({ text: async () => "<p>ok</p>" }) } as unknown as R2Bucket;
+    const d1 = {} as D1Database;
+
+    const result = await rescanPendingPages({ d1, bucket, ai: {} as Ai });
+
+    expect(result.scanned).toBe(1);
+    expect(bucket.get).toHaveBeenCalledWith("p1.html");
+    expect(mockInsertScanLog).toHaveBeenCalledWith(
+      d1,
+      expect.objectContaining({ pageId: "p1", status: "approved" })
+    );
+  });
+
+  it("缺少 bucket 或无待审页面时直接返回 0", async () => {
+    expect(await rescanPendingPages({ d1: {} as D1Database })).toEqual({ scanned: 0 });
+    mockListPending.mockResolvedValue([]);
+    expect(await rescanPendingPages({ d1: {} as D1Database, bucket: {} as R2Bucket })).toEqual({ scanned: 0 });
   });
 });
 
