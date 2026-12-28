@@ -278,6 +278,48 @@ export async function listPendingReviewPages(d1: D1Database, limit = 10): Promis
   return rows.map((r) => r.id);
 }
 
+/**
+ * 聚合公开广场活跃页面的热门标签（仅读取已分享到广场的公开页面，不触碰私密页标签）。
+ * 大小写不敏感去重，保留首次出现的写法；按出现次数降序、首次出现顺序稳定排序。
+ */
+export async function listPopularPublicTags(d1: D1Database, limit = 20): Promise<string[]> {
+  const rows = await d1
+    .prepare(
+      `SELECT tags FROM page
+       WHERE state = 'active'
+         AND is_shared_to_square = 1
+         AND tags IS NOT NULL
+         AND tags <> ''
+         AND NOT EXISTS (
+           SELECT 1 FROM scan_log sl
+           WHERE sl.id = (SELECT MAX(sl2.id) FROM scan_log sl2 WHERE sl2.page_id = page.id)
+             AND sl.status = 'pending'
+         )`
+    )
+    .all<{ tags: string }>();
+
+  const counts = new Map<string, { label: string; count: number; first: number }>();
+  let order = 0;
+  for (const row of rows.results ?? []) {
+    for (const raw of String(row.tags ?? "").split(/[,，\s]+/)) {
+      const tag = raw.trim();
+      if (!tag) continue;
+      const key = tag.toLowerCase();
+      const existing = counts.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        counts.set(key, { label: tag, count: 1, first: order++ });
+      }
+    }
+  }
+
+  return [...counts.values()]
+    .sort((a, b) => b.count - a.count || a.first - b.first)
+    .slice(0, Math.max(0, limit))
+    .map((entry) => entry.label);
+}
+
 export interface ExpiredPageRow {
   id: string;
   userId: string | null;

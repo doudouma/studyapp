@@ -16,7 +16,7 @@ import {
 } from "./pages.service";
 import { createApiKey, listApiKeys, revokeApiKey } from "./apikey.service";
 import { detectLangFromHeader } from "./pages.render";
-import { slugExists } from "./pages.repo";
+import { slugExists, listPopularPublicTags } from "./pages.repo";
 import { validateCustomSlug } from "@shared/types/pages";
 import { cleanupAnonymousUploads, deletePageObjects, getTmpExpiryMs } from "./pages.storage";
 import { insertUploadLog } from "../admin/upload-log.repo";
@@ -57,6 +57,15 @@ export const pagesRoutes = new Hono<AppEnv>()
     if (!c.env.D1) return c.json({ error: "database unavailable" }, 503);
     const taken = await slugExists(c.env.D1, slug);
     return c.json(taken ? { available: false, reason: "taken" } as const : { available: true } as const);
+  })
+
+  // 公开广场热门标签（仅聚合已分享到广场的活跃页面）
+  .get("/api/tags/popular", async (c) => {
+    if (!c.env.D1) return c.json({ error: "database unavailable" }, 503);
+    // 多取一些，前端排除已选标签后仍能补足快捷区展示数量
+    const tags = await listPopularPublicTags(c.env.D1, 50);
+    c.header("Cache-Control", "public, max-age=300");
+    return c.json({ tags });
   })
 
   // 我的页面列表

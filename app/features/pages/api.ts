@@ -32,6 +32,20 @@ export async function fetchMe() {
   return res.json();
 }
 
+/** 获取公开广场页的热门标签（仅聚合公开分享页面，最多 50 个，前端筛选展示 20 个） */
+export async function fetchPopularTags(): Promise<string[]> {
+  try {
+    const res = await apiClient().api.tags.popular.$get();
+    if (!res.ok) return [];
+    const data = (await res.json()) as { tags?: unknown };
+    return Array.isArray(data.tags)
+      ? data.tags.filter((tag): tag is string => typeof tag === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 /** 分页获取我的页面列表 */
 export async function fetchMyPages(page = 1, pageSize = 10): Promise<PagesListResponse> {
   const res = await apiClient().api.pages.$get({

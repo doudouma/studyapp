@@ -1372,6 +1372,7 @@
   "components.linksTable.editDialog.saveFailed": "Save failed",
   "components.linksTable.editDialog.useDefault": "General",
   "components.tagInput.placeholder": "Type a tag and press Enter",
+  "components.tagInput.popular": "Popular tags",
   "terms.title": "Terms of Use",
   "terms.desc": "100mini Terms of Use",
   "terms.heading": "Terms of Use",

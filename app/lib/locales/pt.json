@@ -1313,6 +1313,7 @@
   "components.linksTable.editDialog.saveFailed": "Falha ao salvar",
   "components.linksTable.editDialog.useDefault": "Geral",
   "components.tagInput.placeholder": "Digite uma tag e pressione Enter",
+  "components.tagInput.popular": "Tags populares",
   "terms.title": "Termos de Uso",
   "terms.desc": "Termos de Uso do 100mini",
   "terms.heading": "Termos de Uso",
