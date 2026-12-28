@@ -26,6 +26,7 @@ import { useTranslation } from "react-i18next";
 import i18n from "~/lib/i18n";
 import { uploadPage, checkSlugAvailable } from "~/features/pages/api";
 import { MAX_CONTENT_SIZE, MAX_USER_CONTENT_SIZE, POINTS_PER_CUSTOM_SLUG, computeUploadFees } from "@shared/types/pages";
+import { PAGE_CATEGORIES } from "@shared/types/categories";
 import type { UploadResult, UploadExpiryOptions } from "@shared/types/pages";
 import { ExpiryOptions, DEFAULT_EXPIRY_OPTIONS } from "~/components/ExpiryOptions";
 
@@ -227,16 +228,11 @@ function UploadForm({
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
               >
-                <option value="general">{t("home.select.default")}</option>
-                <option value="chinese">{t("home.select.chinese")}</option>
-                <option value="math">{t("home.select.math")}</option>
-                <option value="english">{t("home.select.english")}</option>
-                <option value="physics">{t("home.select.physics")}</option>
-                <option value="chemistry">{t("home.select.chemistry")}</option>
-                <option value="history">{t("home.select.history")}</option>
-                <option value="biology">{t("home.select.biology")}</option>
-                <option value="geography">{t("home.select.geography")}</option>
-                <option value="other">{t("home.select.other")}</option>
+                {PAGE_CATEGORIES.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {t(c.labelKey)}
+                  </option>
+                ))}
               </select>
             </div>
 

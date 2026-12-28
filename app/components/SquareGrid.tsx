@@ -2,6 +2,7 @@ import { useState } from "react";
 import { FileText, Eye, Loader2, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { SquareItem } from "@shared/types/square";
+import { categoryLabelKey } from "@shared/types/categories";
 import { useAuth } from "~/lib/auth-context";
 import { deleteAdminPage } from "~/features/admin/api";
 import {
@@ -74,21 +75,7 @@ export function SquareGrid({ items, onDeleted }: SquareGridProps) {
     }
   };
 
-  const getCategoryLabel = (cat: string) => {
-    const labels: Record<string, string> = {
-      general: t("home.select.default"),
-      chinese: t("home.select.chinese"),
-      math: t("home.select.math"),
-      english: t("home.select.english"),
-      physics: t("home.select.physics"),
-      chemistry: t("home.select.chemistry"),
-      history: t("home.select.history"),
-      biology: t("home.select.biology"),
-      geography: t("home.select.geography"),
-      other: t("home.select.other"),
-    };
-    return labels[cat] || cat;
-  };
+  const getCategoryLabel = (cat: string) => t(categoryLabelKey(cat));
 
   if (items.length === 0) {
     return (

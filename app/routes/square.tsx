@@ -7,6 +7,7 @@ import { SquareGrid } from "~/components/SquareGrid";
 import { fetchSquareItems } from "~/features/square/api";
 import type { SquareItem } from "@shared/types/square";
 import { SQUARE_PAGE_SIZE } from "@shared/types/square";
+import { PAGE_CATEGORIES, normalizeCategory } from "@shared/types/categories";
 import { useTranslation } from "react-i18next";
 import i18n from "~/lib/i18n";
 import { AIX_CSS } from "~/components/aix/aix-styles";
@@ -51,16 +52,7 @@ export const Route = createFileRoute("/square")({
 
 const CATEGORIES = [
   { key: "", tKey: "square.all" },
-  { key: "general", tKey: "home.select.default" },
-  { key: "chinese", tKey: "home.select.chinese" },
-  { key: "math", tKey: "home.select.math" },
-  { key: "english", tKey: "home.select.english" },
-  { key: "physics", tKey: "home.select.physics" },
-  { key: "chemistry", tKey: "home.select.chemistry" },
-  { key: "history", tKey: "home.select.history" },
-  { key: "biology", tKey: "home.select.biology" },
-  { key: "geography", tKey: "home.select.geography" },
-  { key: "other", tKey: "home.select.other" },
+  ...PAGE_CATEGORIES.map((c) => ({ key: c.key as string, tKey: c.labelKey as string })),
 ];
 
 function SquarePage() {
@@ -133,7 +125,7 @@ function SquarePage() {
   ).sort();
 
   const filtered = allItems.filter((i) => {
-    if (activeCategory && i.category !== activeCategory) return false;
+    if (activeCategory && normalizeCategory(i.category) !== activeCategory) return false;
     if (activeTag) {
       const itemTags = i.tags ? i.tags.split(/[,，]+/).map((t) => t.trim()) : [];
       if (!itemTags.includes(activeTag)) return false;

@@ -18,6 +18,7 @@ import { TagInput } from "~/components/TagInput";
 import { uploadPage } from "~/features/pages/api";
 import { ExpiryOptions, DEFAULT_EXPIRY_OPTIONS } from "~/components/ExpiryOptions";
 import type { UploadResult, UploadExpiryOptions } from "@shared/types/pages";
+import { PAGE_CATEGORIES } from "@shared/types/categories";
 import { PUBLISH_LIMIT } from "~/lib/any2md/convert";
 import {
   Dialog,
@@ -903,16 +904,11 @@ function Md2HtmlPage() {
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
               >
-                <option value="general">{t("home.select.default")}</option>
-                <option value="chinese">{t("home.select.chinese")}</option>
-                <option value="math">{t("home.select.math")}</option>
-                <option value="english">{t("home.select.english")}</option>
-                <option value="physics">{t("home.select.physics")}</option>
-                <option value="chemistry">{t("home.select.chemistry")}</option>
-                <option value="history">{t("home.select.history")}</option>
-                <option value="biology">{t("home.select.biology")}</option>
-                <option value="geography">{t("home.select.geography")}</option>
-                <option value="other">{t("home.select.other")}</option>
+                {PAGE_CATEGORIES.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {t(c.labelKey)}
+                  </option>
+                ))}
               </select>
             </div>
             <div>

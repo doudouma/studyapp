@@ -23,6 +23,7 @@ import {
   type UploadResult,
   type PageOwnerInfo,
 } from "@shared/types/pages";
+import { normalizeCategory, type PageCategory } from "@shared/types/categories";
 import {
   ALLOWED_EXTENSIONS,
   MAX_THUMBNAIL_SIZE,
@@ -1011,12 +1012,12 @@ async function servePageById(
   let pageMeta: { title?: string; description?: string; url?: string } | undefined;
   let burnAfterServe = false;
   if (record) {
-    const categoryLabels: Record<string, string> = {
-      general: "通用", chinese: "语文", math: "数学", english: "英语",
+    const categoryLabels: Record<PageCategory, string> = {
+      general: "通用", language: "语言", math: "数学",
       physics: "物理", chemistry: "化学", history: "历史",
-      biology: "生物", geography: "地理", other: "其他",
+      biology: "生物", geography: "地理", tool: "工具", game: "游戏", other: "其他",
     };
-    const categoryLabel = categoryLabels[record.category ?? "general"] || "学习";
+    const categoryLabel = categoryLabels[normalizeCategory(record.category)];
     const description = record.tags ? `${categoryLabel} - ${record.tags}` : categoryLabel;
     pageMeta = {
       title: record.title || "学习页面",

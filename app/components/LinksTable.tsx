@@ -16,6 +16,7 @@ import {
 } from "~/components/ui/dialog";
 import { useTranslation } from "react-i18next";
 import { POINTS_PER_CUSTOM_SLUG, MAX_USER_CONTENT_SIZE, computeSizeFeePoints } from "@shared/types/pages";
+import { PAGE_CATEGORIES, categoryLabelKey } from "@shared/types/categories";
 import { checkSlugAvailable, deleteMyPage, fetchPageContent, updatePageFile, updatePageMeta } from "~/features/pages/api";
 
 export interface PageLink {
@@ -94,20 +95,7 @@ export function LinksTable({ pages, total, limit, page = 1, totalPages = 1, onPa
   const [deleteError, setDeleteError] = useState("");
   const [editPage, setEditPage] = useState<PageLink | null>(null);
 
-  const getCategoryIcon = (cat: string) => {
-    const labels: Record<string, string> = {
-      chinese: t("home.select.chinese"),
-      math: t("home.select.math"),
-      english: t("home.select.english"),
-      physics: t("home.select.physics"),
-      chemistry: t("home.select.chemistry"),
-      history: t("home.select.history"),
-      biology: t("home.select.biology"),
-      geography: t("home.select.geography"),
-      other: t("home.select.other"),
-    };
-    return labels[cat] || cat;
-  };
+  const getCategoryIcon = (cat: string) => t(categoryLabelKey(cat));
 
   const handleCopy = async (id: string) => {
     const url = `${window.location.origin}/p/${id}`;
@@ -554,16 +542,11 @@ function EditDialog({
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
               >
-                <option value="general">{t("home.select.default")}</option>
-                <option value="chinese">{t("home.select.chinese")}</option>
-                <option value="math">{t("home.select.math")}</option>
-                <option value="english">{t("home.select.english")}</option>
-                <option value="physics">{t("home.select.physics")}</option>
-                <option value="chemistry">{t("home.select.chemistry")}</option>
-                <option value="history">{t("home.select.history")}</option>
-                <option value="biology">{t("home.select.biology")}</option>
-                <option value="geography">{t("home.select.geography")}</option>
-                <option value="other">{t("home.select.other")}</option>
+                {PAGE_CATEGORIES.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {t(c.labelKey)}
+                  </option>
+                ))}
               </select>
             </div>
             <div>
