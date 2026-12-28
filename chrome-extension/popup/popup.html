@@ -45,8 +45,9 @@
           spellcheck="false"
         ></textarea>
         <div class="size-hint">
+          <span id="sizeFeeHint" class="size-fee hidden"></span>
           <span id="sizeDisplay">0 B</span>
-          <span> / 5 MB</span>
+          <span id="sizeMax"> / 5 MB</span>
         </div>
       </div>
 
@@ -83,6 +84,14 @@
           <input type="text" id="titleInput" class="input" placeholder="Name your page">
         </div>
         <div class="field">
+          <label class="label">Custom link <span class="label-hint">(optional, 10 points per link)</span></label>
+          <div class="slug-input-row">
+            <span class="slug-prefix">/p/</span>
+            <input type="text" id="slugInput" class="input slug-input" placeholder="my-page" autocomplete="off" spellcheck="false">
+          </div>
+          <p id="slugStatus" class="hint-text hidden"></p>
+        </div>
+        <div class="field">
           <label class="label">Category</label>
           <select id="categorySelect" class="input">
             <option value="general">General</option>
@@ -99,8 +108,24 @@
           </select>
         </div>
         <div class="field">
-          <label class="label">Tags</label>
-          <input type="text" id="tagsInput" class="input" placeholder="Separate with commas">
+          <label class="label">Tags <span class="label-hint">(optional, max 10)</span></label>
+          <div class="tag-input-wrap">
+            <div class="tag-input" id="tagInputBox">
+              <div class="tag-chips" id="tagChips"></div>
+              <input
+                type="text"
+                id="tagsInput"
+                class="tag-input-field"
+                placeholder="Type a tag and press Enter"
+                autocomplete="off"
+                role="combobox"
+                aria-expanded="false"
+                aria-controls="tagSuggestions"
+                aria-autocomplete="list"
+              >
+            </div>
+            <div class="tag-suggestions hidden" id="tagSuggestions" role="listbox" aria-label="Tag suggestions"></div>
+          </div>
         </div>
 
         <!-- Expiry & burn -->
@@ -121,6 +146,7 @@
               <option value="d" selected>days</option>
             </select>
           </div>
+          <p id="expiryCustomError" class="hint-text error hidden">Must be between 1 minute and 30 days</p>
 
           <label class="label">Max views</label>
           <div class="seg" id="viewsSeg">
@@ -177,6 +203,7 @@
           <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#111214" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
         </div>
         <div class="result-heading">Upload Successful!</div>
+        <div id="resultMeta" class="result-meta hidden"></div>
         <div class="result-url-wrapper">
           <input type="text" id="resultUrl" class="input result-url" readonly>
           <button id="copyUrlBtn" class="btn btn-secondary btn-sm">Copy</button>
@@ -190,6 +217,18 @@
 
     <!-- Tab: My Pages has no panel. Clicking it opens /links in a new tab and
          closes the popup (see openMyPages in popup.js). -->
+  </div>
+
+  <!-- Points deduction confirmation (matches website publish dialog) -->
+  <div id="pointsDialog" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pointsDialogTitle">
+    <div class="modal-card">
+      <div id="pointsDialogTitle" class="modal-title">Confirm Points Deduction</div>
+      <div id="pointsDialogDesc" class="modal-desc"></div>
+      <div class="modal-actions">
+        <button id="pointsCancelBtn" type="button" class="btn btn-secondary btn-sm">Cancel</button>
+        <button id="pointsConfirmBtn" type="button" class="btn btn-primary btn-sm">Confirm Publish</button>
+      </div>
+    </div>
   </div>
 
   <script src="popup.js"></script>

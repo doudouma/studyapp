@@ -19,7 +19,8 @@ Think of it as **instant hosting for AI output**: your AI writes the HTML, 100mi
 | **Expiry & burn** | Signed in: set an expiry (1h/1d/7d/30d/custom), cap views (1/3/5/10/∞), or make a one-time burn-after-reading link — free |
 | **Permanent storage** | Sign in to keep pages forever |
 | **Share to Square** | Publish to the 100mini learning community |
-| **Category & tags** | Organize pages by subject (Language, Math, Tool, Game, etc.) |
+| **Category & tags** | Organize pages by subject (Language, Math, Tool, Game, etc.); tags match the website — chips, max 10, popular-tag suggestions by language |
+| **Custom link & points** | Signed-in: optional `/p/your-link` with live availability check (10 points), quota/size/custom-link fee confirmation before publishing, same rules as the website |
 | **My Pages** | Signed in only — opens your dashboard at [100mini.com/links](https://100mini.com/links) in a new tab |
 
 ## How It Works
@@ -41,7 +42,7 @@ Think of it as **instant hosting for AI output**: your AI writes the HTML, 100mi
 
 | Limit | Value |
 |---|---|
-| Upload size in the extension | **5 MB** per page (single HTML or ZIP). The website accepts up to 50 MB for signed-in users, billed in points above 5 MB |
+| Upload size in the extension | Anonymous **5 MB**; signed in **50 MB** per page (single HTML or ZIP; ZIP is measured uncompressed), with points billed above 5 MB — same as the website |
 | Anonymous uploads | **5 per day per IP**, then `429` until the next day |
 | Anonymous retention | 7 days, then deleted by the daily cleanup cron |
 | Signed-in retention | Permanent by default, or a fixed expiry / view cap you choose |
