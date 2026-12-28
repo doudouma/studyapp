@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { createFileRoute, useLoaderData } from "@tanstack/react-router";
+import { createServerOnlyFn } from "@tanstack/react-start";
+import type { D1Database } from "@cloudflare/workers-types";
 import { Loader2, Search } from "lucide-react";
 import { AppNav } from "~/components/HomeHeader";
 import { AppFooter } from "~/components/AppFooter";
@@ -13,6 +15,13 @@ import i18n from "~/lib/i18n";
 import { AIX_CSS } from "~/components/aix/aix-styles";
 import { BOOKS_CSS } from "~/components/aix/books-styles";
 
+/** SSR 初始加载直接查 D1，避免 Worker 自 fetch 自身域名失败导致广场首屏为空 */
+const loadSquareInitial = createServerOnlyFn(async () => {
+  const { getSquarePage } = await import("@server/features/square/square.service");
+  const env = (globalThis as unknown as { __CF_ENV__?: { D1?: D1Database } }).__CF_ENV__;
+  return getSquarePage(env?.D1, 0, SQUARE_PAGE_SIZE);
+});
+
 export const Route = createFileRoute("/square")({
   // Only carry `q` when it is actually present. Returning a default `{ q: "" }`
   // makes TanStack Router normalize the URL and 307-redirect `/square` to
@@ -23,6 +32,7 @@ export const Route = createFileRoute("/square")({
     return q ? { q } : {};
   },
   loader: async () => {
+    if (typeof window === "undefined") return loadSquareInitial();
     return fetchSquareItems(0);
   },
   head: () => ({
