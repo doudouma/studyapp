@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, useId, type KeyboardEvent } from "react";
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { fetchPopularTags } from "~/features/pages/api";
+import { splitTags } from "~/lib/tags";
 
 interface TagInputProps {
   tags: string[];
@@ -11,13 +12,6 @@ interface TagInputProps {
 }
 
 const MAX_SUGGESTIONS = 8;
-
-function parseTags(input: string): string[] {
-  return input
-    .split(/[,，\s]+/)
-    .map((t) => t.trim())
-    .filter(Boolean);
-}
 
 export function TagInput({
   tags,
@@ -53,7 +47,7 @@ export function TagInput({
   }, [input, tags.length]);
 
   const addTags = (raw: string) => {
-    const newTags = parseTags(raw);
+    const newTags = splitTags(raw);
     if (newTags.length === 0) return;
     const existing = new Set(tags);
     const unique = newTags.filter((t) => !existing.has(t));

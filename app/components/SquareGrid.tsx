@@ -5,6 +5,7 @@ import type { SquareItem } from "@shared/types/square";
 import { categoryLabelKey } from "@shared/types/categories";
 import { useAuth } from "~/lib/auth-context";
 import { deleteAdminPage } from "~/features/admin/api";
+import { splitTags } from "~/lib/tags";
 import {
   Dialog,
   DialogClose,
@@ -24,10 +25,7 @@ interface SquareGridProps {
 function CardTags({ tags }: { tags: string }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
-  const all = tags
-    .split(/[,，]+/)
-    .map((tag) => tag.trim())
-    .filter(Boolean);
+  const all = splitTags(tags);
   const hidden = all.slice(3);
   const visible = expanded ? all : all.slice(0, 3);
   const extra = hidden.length;

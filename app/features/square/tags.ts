@@ -1,4 +1,5 @@
 import type { SquareItem } from "@shared/types/square";
+import { splitTags } from "~/lib/tags";
 
 export const SQUARE_TOP_TAG_LIMIT = 10;
 
@@ -6,12 +7,7 @@ export const SQUARE_TOP_TAG_LIMIT = 10;
 export function collectSquareTags(items: Pick<SquareItem, "tags">[]): string[] {
   const tagCounts = new Map<string, number>();
   for (const item of items) {
-    const seen = new Set(
-      (item.tags || "")
-        .split(/[,，]+/)
-        .map((tag) => tag.trim())
-        .filter(Boolean)
-    );
+    const seen = new Set(splitTags(item.tags));
     for (const tag of seen) {
       tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
     }

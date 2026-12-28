@@ -8,6 +8,7 @@ import { AppFooter } from "~/components/AppFooter";
 import { SquareGrid } from "~/components/SquareGrid";
 import { fetchSquareItems } from "~/features/square/api";
 import { collectSquareTags, getVisibleSquareTags } from "~/features/square/tags";
+import { splitTags } from "~/lib/tags";
 import type { SquareItem } from "@shared/types/square";
 import { SQUARE_PAGE_SIZE } from "@shared/types/square";
 import { PAGE_CATEGORIES, normalizeCategory } from "@shared/types/categories";
@@ -135,8 +136,7 @@ function SquarePage() {
   const filtered = allItems.filter((i) => {
     if (activeCategory && normalizeCategory(i.category) !== activeCategory) return false;
     if (activeTag) {
-      const itemTags = i.tags ? i.tags.split(/[,，]+/).map((t) => t.trim()) : [];
-      if (!itemTags.includes(activeTag)) return false;
+      if (!splitTags(i.tags).includes(activeTag)) return false;
     }
     if (searchQuery) {
       const q = searchQuery.toLowerCase();

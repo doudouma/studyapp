@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
-import { FileText, ExternalLink, Copy, Trash2, Loader2, QrCode, Pencil, X } from "lucide-react";
+import { FileText, ExternalLink, Copy, Trash2, Loader2, QrCode, Pencil } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "~/components/ui/tabs";
 import { DropZone } from "~/components/DropZone";
+import { TagInput } from "~/components/TagInput";
+import { splitTags } from "~/lib/tags";
 import {
   Dialog,
   DialogContent,
@@ -349,25 +351,32 @@ function EditDialog({
   const [slugStatus, setSlugStatus] = useState<EditSlugStatus>("idle");
   const [category, setCategory] = useState("general");
   const [tags, setTags] = useState<string[]>([]);
-  const [tagInput, setTagInput] = useState("");
   const [content, setContent] = useState("");
   const [contentLoading, setContentLoading] = useState(false);
   const [contentMode, setContentMode] = useState<"paste" | "upload">("paste");
   const [contentFile, setContentFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const contentRequestId = useRef(0);
+  const originalContentRef = useRef("");
+  const loadedContentPageId = useRef<string | null>(null);
 
   useEffect(() => {
+    // Invalidate any in-flight content fetch and reset per-page state
+    contentRequestId.current += 1;
+    loadedContentPageId.current = null;
+    setContentLoading(false);
     if (page) {
       setTab("meta");
       setTitle(page.title);
       setSlug(page.slug || "");
       setSlugStatus("idle");
       setCategory(page.category || "general");
-      setTags(page.tags ? page.tags.split(",").filter(Boolean) : []);
-      setTagInput("");
+      setTags(splitTags(page.tags));
       setContent("");
+      originalContentRef.current = "";
       setContentFile(null);
+      setContentMode("paste");
       setError("");
     }
   }, [page]);
@@ -397,37 +406,35 @@ function EditDialog({
 
   const loadContent = async () => {
     if (!page) return;
+    const requestId = ++contentRequestId.current;
     setContentLoading(true);
     setContentFile(null);
+    setError("");
     try {
       const data = await fetchPageContent(page.id);
+      if (requestId !== contentRequestId.current) return;
       setContent(data.content);
+      originalContentRef.current = data.content;
+      loadedContentPageId.current = page.id;
     } catch {
+      if (requestId !== contentRequestId.current) return;
       setError(t("common.loadFailed"));
     } finally {
-      setContentLoading(false);
+      if (requestId === contentRequestId.current) setContentLoading(false);
     }
   };
 
-  const addTag = () => {
-    const raw = tagInput.trim();
-    if (!raw) return;
-    const existing = new Set(tags);
-    const newTags = raw.split(/[,，\s]+/).filter(t => t && !existing.has(t));
-    if (newTags.length > 0) {
-      setTags([...tags, ...newTags].slice(0, 10));
-    }
-    setTagInput("");
-  };
-
-  const removeTag = (i: number) => {
-    setTags(tags.filter((_, idx) => idx !== i));
-  };
+  const slugNeedsCheck = slugChanged && !!slugTrimmed;
+  const canSave =
+    !!page &&
+    title.trim().length > 0 &&
+    !saving &&
+    !contentLoading &&
+    !(slugNeedsCheck && slugStatus !== "ok");
 
   const handleSave = async () => {
-    if (!page || saving) return;
-    // 设置/更换自定义地址必须等可用性检查通过
-    if (slugChanged && slugTrimmed && slugStatus !== "ok") return;
+    // 必填标题与自定义地址可用性检查通过后才允许保存
+    if (!canSave || !page) return;
     setError("");
     setSaving(true);
     try {
@@ -442,7 +449,8 @@ function EditDialog({
         result = await updatePageFile(page.id, formData);
       } else {
         const body: { title: string; category: string; tags: string; slug: string; content?: string } = { title, category, tags: tags.join(","), slug: slugTrimmed };
-        if (content) body.content = content;
+        // 仅在用户真正改过 HTML 内容时提交，避免先看再改元数据时误触发重扫
+        if (content && content !== originalContentRef.current) body.content = content;
         result = await updatePageMeta(page.id, body);
       }
       if (!result.ok) {
@@ -472,7 +480,10 @@ function EditDialog({
           </button>
           <button
             className={`text-sm font-semibold px-3 py-1.5 rounded-lg transition-colors ${tab === "content" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-            onClick={() => { setTab("content"); loadContent(); }}
+            onClick={() => {
+              setTab("content");
+              if (page && loadedContentPageId.current !== page.id) void loadContent();
+            }}
           >
             {t("components.linksTable.editDialog.content")}
           </button>
@@ -556,31 +567,11 @@ function EditDialog({
                   {t("home.form.tagsHint")}
                 </span>
               </label>
-              <div className="mt-1 flex min-h-10 w-full flex-wrap items-center gap-1.5 rounded-lg border-2 border-input bg-transparent px-2 py-1.5 cursor-text" onClick={() => document.getElementById('edit-tag-input')?.focus()}>
-                {tags.map((t, i) => (
-                  <span key={t} className="inline-flex items-center gap-1 rounded-md bg-primary/20 px-2 py-0.5 text-xs font-semibold text-primary">
-                    {t}
-                    <button type="button" className="rounded-sm hover:bg-primary/30 transition-colors text-primary/70" onClick={(e) => { e.stopPropagation(); removeTag(i); }}>
-                      <X className="size-3" />
-                    </button>
-                  </span>
-                ))}
-                <input
-                  id="edit-tag-input"
-                  className="flex-1 min-w-[80px] bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-                  placeholder={tags.length === 0 ? t("home.form.tagsPlaceholder") : ""}
-                  value={tagInput}
-                  onChange={(e) => setTagInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === ",") {
-                      e.preventDefault();
-                      addTag();
-                    }
-                    if (e.key === "Backspace" && tagInput === "" && tags.length > 0) {
-                      removeTag(tags.length - 1);
-                    }
-                  }}
-                  onBlur={addTag}
+              <div className="mt-1">
+                <TagInput
+                  tags={tags}
+                  onChange={setTags}
+                  placeholder={t("home.form.tagsPlaceholder")}
                 />
               </div>
             </div>
@@ -593,7 +584,15 @@ function EditDialog({
                 {t("components.linksTable.editDialog.loading")}
               </div>
             ) : (
-              <Tabs value={contentMode} onValueChange={(v) => setContentMode(v as "paste" | "upload")}>
+              <Tabs
+                value={contentMode}
+                onValueChange={(v) => {
+                  const next = v as "paste" | "upload";
+                  // 切回粘贴标签时不保留已选文件，避免误用旧文件覆盖内容
+                  if (next === "paste" && contentMode === "upload") setContentFile(null);
+                  setContentMode(next);
+                }}
+              >
                 <TabsList variant="line" className="mb-4">
                   <TabsTrigger value="paste">{t("home.tab.paste")}</TabsTrigger>
                   <TabsTrigger value="upload">{t("home.tab.upload")}</TabsTrigger>
@@ -624,7 +623,7 @@ function EditDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
-          <Button disabled={saving} onClick={handleSave}>
+          <Button disabled={!canSave} onClick={handleSave}>
             {saving ? <><Loader2 className="size-4 animate-spin mr-1" /> {t("common.saving")}</> : t("common.save")}
           </Button>
         </DialogFooter>
