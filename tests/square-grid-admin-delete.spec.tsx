@@ -72,6 +72,28 @@ describe("SquareGrid 渲染", () => {
     expect(screen.getByAltText("Alice")).toBeTruthy();
   });
 
+  it("卡片标签最多显示 3 个，其余可点击 +N 展开/收起", () => {
+    render(
+      <SquareGrid
+        items={[makeItem({ tags: "a, b, c, d, e" })]}
+      />
+    );
+    expect(screen.getByText("a")).toBeTruthy();
+    expect(screen.getByText("b")).toBeTruthy();
+    expect(screen.getByText("c")).toBeTruthy();
+    expect(screen.queryByText("d")).toBeNull();
+
+    const moreBtn = screen.getByRole("button", { name: /Show all \(5\): d, e/i });
+    fireEvent.click(moreBtn);
+    expect(screen.getByText("d")).toBeTruthy();
+    expect(screen.getByText("e")).toBeTruthy();
+    expect(moreBtn.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent.click(moreBtn);
+    expect(screen.queryByText("d")).toBeNull();
+    expect(moreBtn.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("作者无头像时显示首字母，无作者时显示匿名", () => {
     render(
       <SquareGrid

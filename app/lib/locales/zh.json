@@ -938,6 +938,8 @@
   "square.subtitle": "发现来自社区的学习页面与互动工具",
   "square.all": "全部",
   "square.allTags": "全部标签",
+  "square.expandTags": "展开全部 ({{count}})",
+  "square.collapseTags": "收起",
   "square.loadedAll": "已加载全部内容",
   "square.empty.title": "广场还没有内容",
   "square.empty.desc": "成为第一个分享者，把你的页面发布到广场",

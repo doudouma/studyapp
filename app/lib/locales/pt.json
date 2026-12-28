@@ -879,6 +879,8 @@
   "square.subtitle": "Descubra páginas de aprendizado e ferramentas interativas da comunidade",
   "square.all": "Todas",
   "square.allTags": "Todas as Tags",
+  "square.expandTags": "Mostrar tudo ({{count}})",
+  "square.collapseTags": "Mostrar menos",
   "square.loadedAll": "Todo o conteúdo carregado",
   "square.empty.title": "A Praça está vazia",
   "square.empty.desc": "Seja o primeiro a compartilhar — publique sua página na Praça",

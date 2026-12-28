@@ -21,6 +21,47 @@ interface SquareGridProps {
   onDeleted?: (id: string) => void;
 }
 
+function CardTags({ tags }: { tags: string }) {
+  const { t } = useTranslation();
+  const [expanded, setExpanded] = useState(false);
+  const all = tags
+    .split(/[,，]+/)
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+  const hidden = all.slice(3);
+  const visible = expanded ? all : all.slice(0, 3);
+  const extra = hidden.length;
+
+  return (
+    <>
+      {visible.map((tag) => (
+        <span
+          key={tag}
+          className="inline-block rounded-[2px] bg-[#f2f2f2] px-2 py-0.5 text-[9px] font-semibold text-[#6f6f6f] dark:bg-[#1b1e22] dark:text-[#9a9a9a]"
+        >
+          {tag}
+        </span>
+      ))}
+      {extra > 0 && (
+        <button
+          type="button"
+          title={hidden.join(", ")}
+          aria-expanded={expanded}
+          aria-label={
+            expanded
+              ? t("square.collapseTags")
+              : `${t("square.expandTags", { count: all.length })}: ${hidden.join(", ")}`
+          }
+          onClick={() => setExpanded((prev) => !prev)}
+          className="inline-block cursor-pointer rounded-[2px] bg-[#f2f2f2] px-2 py-0.5 text-[9px] font-semibold text-[#6f6f6f] transition-colors hover:bg-[#e3e3e3] hover:text-foreground dark:bg-[#1b1e22] dark:text-[#9a9a9a] dark:hover:bg-[#2a2d32]"
+        >
+          {expanded ? "−" : `+${extra}`}
+        </button>
+      )}
+    </>
+  );
+}
+
 function PreviewCell({ item, index }: { item: SquareItem; index: number }) {
   const [showIframe, setShowIframe] = useState(false);
   const isPriority = index < 8;
@@ -124,14 +165,7 @@ export function SquareGrid({ items, onDeleted }: SquareGridProps) {
                 >
                   {getCategoryLabel(item.category)}
                 </span>
-                {item.tags && item.tags.split(/[,，]+/).map((tag) => tag.trim()).filter(Boolean).map((tag) => (
-                  <span
-                    key={tag}
-                    className="inline-block rounded-[2px] bg-[#f2f2f2] px-2 py-0.5 text-[9px] font-semibold text-[#6f6f6f] dark:bg-[#1b1e22] dark:text-[#9a9a9a]"
-                  >
-                    {tag.trim()}
-                  </span>
-                ))}
+                {item.tags && <CardTags tags={item.tags} />}
               </div>
               <h3 className="truncate text-[13px] font-bold text-foreground">
                 {item.title || t("square.unnamed")}

@@ -829,6 +829,8 @@
   "square.subtitle": "Découvrez des pages d'apprentissage et des outils interactifs de la communauté",
   "square.all": "Tout",
   "square.allTags": "Tous les tags",
+  "square.expandTags": "Tout afficher ({{count}})",
+  "square.collapseTags": "Afficher moins",
   "square.loadedAll": "Tout le contenu est chargé",
   "square.empty.title": "La Place est vide",
   "square.empty.desc": "Soyez le premier à partager — publiez votre page sur la Place",

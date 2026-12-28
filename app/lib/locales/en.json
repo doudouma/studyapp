@@ -938,6 +938,8 @@
   "square.subtitle": "Discover learning pages and interactive tools from the community",
   "square.all": "All",
   "square.allTags": "All Tags",
+  "square.expandTags": "Show all ({{count}})",
+  "square.collapseTags": "Show less",
   "square.loadedAll": "All content loaded",
   "square.empty.title": "Square is empty",
   "square.empty.desc": "Be the first to share — publish your page to the Square",

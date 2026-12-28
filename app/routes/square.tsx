@@ -7,6 +7,7 @@ import { AppNav } from "~/components/HomeHeader";
 import { AppFooter } from "~/components/AppFooter";
 import { SquareGrid } from "~/components/SquareGrid";
 import { fetchSquareItems } from "~/features/square/api";
+import { collectSquareTags, getVisibleSquareTags } from "~/features/square/tags";
 import type { SquareItem } from "@shared/types/square";
 import { SQUARE_PAGE_SIZE } from "@shared/types/square";
 import { PAGE_CATEGORIES, normalizeCategory } from "@shared/types/categories";
@@ -74,6 +75,7 @@ function SquarePage() {
   const [loading, setLoading] = useState(false);
   const [activeCategory, setActiveCategory] = useState("");
   const [activeTag, setActiveTag] = useState("");
+  const [showAllTags, setShowAllTags] = useState(false);
   const [searchQuery, setSearchQuery] = useState(q);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const allItemsRef = useRef(initialItems);
@@ -127,12 +129,8 @@ function SquarePage() {
     });
   };
 
-  const allTags = Array.from(
-    new Set(
-      allItems
-        .flatMap((i) => (i.tags ? i.tags.split(/[,，]+/).map((t) => t.trim()).filter(Boolean) : []))
-    )
-  ).sort();
+  const allTags = collectSquareTags(allItems);
+  const { displayedTags, hasMoreTags } = getVisibleSquareTags(allTags, activeTag, showAllTags);
 
   const filtered = allItems.filter((i) => {
     if (activeCategory && normalizeCategory(i.category) !== activeCategory) return false;
@@ -206,7 +204,7 @@ function SquarePage() {
                 >
                   {t("square.allTags")}
                 </button>
-                {allTags.map((tag) => (
+                {displayedTags.map((tag) => (
                   <button
                     key={tag}
                     onClick={() => setActiveTag(activeTag === tag ? "" : tag)}
@@ -215,6 +213,17 @@ function SquarePage() {
                     {tag}
                   </button>
                 ))}
+                {hasMoreTags && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllTags((prev) => !prev)}
+                    className="ab-chip"
+                  >
+                    {showAllTags
+                      ? t("square.collapseTags")
+                      : t("square.expandTags", { count: allTags.length })}
+                  </button>
+                )}
               </div>
             )}
 
