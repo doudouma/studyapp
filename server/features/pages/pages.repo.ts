@@ -278,11 +278,32 @@ export async function listPendingReviewPages(d1: D1Database, limit = 10): Promis
   return rows.map((r) => r.id);
 }
 
+const TAG_LANGUAGES = ["zh", "en", "es", "fr", "pt"] as const;
+export type TagLanguage = (typeof TAG_LANGUAGES)[number];
+
+/** 将请求里的语言标识归一化为站点支持的语言；不支持返回 undefined */
+export function normalizeTagLanguage(raw?: string | null): TagLanguage | undefined {
+  const base = String(raw ?? "").trim().toLowerCase().split(/[-_]/)[0];
+  return (TAG_LANGUAGES as readonly string[]).includes(base) ? (base as TagLanguage) : undefined;
+}
+
+/** 按脚本判断标签是否属于目标语言：中文页展示含汉字标签，拉丁语言页展示纯拉丁字母标签 */
+export function tagMatchesLanguage(tag: string, lang: TagLanguage): boolean {
+  const hasHan = /\p{Script=Han}/u.test(tag);
+  if (lang === "zh") return hasHan;
+  return /\p{Script=Latin}/u.test(tag) && !hasHan;
+}
+
 /**
  * 聚合公开广场活跃页面的热门标签（仅读取已分享到广场的公开页面，不触碰私密页标签）。
  * 大小写不敏感去重，保留首次出现的写法；按出现次数降序、首次出现顺序稳定排序。
+ * 传入 lang 时仅保留与该语言脚本匹配的标签。
  */
-export async function listPopularPublicTags(d1: D1Database, limit = 20): Promise<string[]> {
+export async function listPopularPublicTags(
+  d1: D1Database,
+  limit = 20,
+  lang?: string,
+): Promise<string[]> {
   const rows = await d1
     .prepare(
       `SELECT tags FROM page
@@ -298,12 +319,14 @@ export async function listPopularPublicTags(d1: D1Database, limit = 20): Promise
     )
     .all<{ tags: string }>();
 
+  const normalizedLang = normalizeTagLanguage(lang);
   const counts = new Map<string, { label: string; count: number; first: number }>();
   let order = 0;
   for (const row of rows.results ?? []) {
     for (const raw of String(row.tags ?? "").split(/[,，\s]+/)) {
       const tag = raw.trim();
       if (!tag) continue;
+      if (normalizedLang && !tagMatchesLanguage(tag, normalizedLang)) continue;
       const key = tag.toLowerCase();
       const existing = counts.get(key);
       if (existing) {

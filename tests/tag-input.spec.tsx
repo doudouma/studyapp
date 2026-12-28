@@ -48,6 +48,7 @@ describe("TagInput WordPress 风格联想", () => {
 
     fireEvent.focus(input);
     await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(8));
+    expect(mocks.fetchPopularTags).toHaveBeenCalledWith("en");
     expect(screen.getByText("Popular tags")).toBeTruthy();
     expect(optionTexts()).not.toContain("体育");
 

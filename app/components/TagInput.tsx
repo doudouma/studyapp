@@ -25,8 +25,9 @@ export function TagInput({
   placeholder: placeholderProp,
   maxTags = 10,
 }: TagInputProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const placeholder = placeholderProp ?? t("components.tagInput.placeholder");
+  const lang = (i18n.resolvedLanguage || i18n.language || "en").split(/[-_]/)[0];
   const [input, setInput] = useState("");
   const [popularTags, setPopularTags] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
@@ -36,7 +37,8 @@ export function TagInput({
 
   useEffect(() => {
     let cancelled = false;
-    fetchPopularTags()
+    setPopularTags([]);
+    fetchPopularTags(lang)
       .then((list) => {
         if (!cancelled) setPopularTags(list);
       })
@@ -44,7 +46,7 @@ export function TagInput({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [lang]);
 
   useEffect(() => {
     setHighlightedIndex(-1);

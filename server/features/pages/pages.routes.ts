@@ -16,7 +16,7 @@ import {
 } from "./pages.service";
 import { createApiKey, listApiKeys, revokeApiKey } from "./apikey.service";
 import { detectLangFromHeader } from "./pages.render";
-import { slugExists, listPopularPublicTags } from "./pages.repo";
+import { slugExists, listPopularPublicTags, normalizeTagLanguage } from "./pages.repo";
 import { validateCustomSlug } from "@shared/types/pages";
 import { cleanupAnonymousUploads, deletePageObjects, getTmpExpiryMs } from "./pages.storage";
 import { insertUploadLog } from "../admin/upload-log.repo";
@@ -59,11 +59,12 @@ export const pagesRoutes = new Hono<AppEnv>()
     return c.json(taken ? { available: false, reason: "taken" } as const : { available: true } as const);
   })
 
-  // 公开广场热门标签（仅聚合已分享到广场的活跃页面）
+  // 公开广场热门标签（仅聚合已分享到广场的活跃页面，按语言过滤）
   .get("/api/tags/popular", async (c) => {
     if (!c.env.D1) return c.json({ error: "database unavailable" }, 503);
+    const lang = normalizeTagLanguage(c.req.query("lang")) ?? "en";
     // 返回足够多的公开标签供前端本地过滤联想（当前公开标签总量很小）
-    const tags = await listPopularPublicTags(c.env.D1, 200);
+    const tags = await listPopularPublicTags(c.env.D1, 200, lang);
     c.header("Cache-Control", "public, max-age=300");
     return c.json({ tags });
   })

@@ -32,10 +32,12 @@ export async function fetchMe() {
   return res.json();
 }
 
-/** 获取公开广场页的热门标签（仅聚合公开分享页面，最多 200 个，供前端本地过滤联想） */
-export async function fetchPopularTags(): Promise<string[]> {
+/** 获取公开广场页的热门标签（仅聚合公开分享页面，按当前语言过滤，最多 200 个） */
+export async function fetchPopularTags(lang?: string): Promise<string[]> {
   try {
-    const res = await apiClient().api.tags.popular.$get();
+    const res = await apiClient().api.tags.popular.$get({
+      query: { lang: lang ?? "" },
+    });
     if (!res.ok) return [];
     const data = (await res.json()) as { tags?: unknown };
     return Array.isArray(data.tags)
