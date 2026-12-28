@@ -7,8 +7,9 @@
  * Two modes:
  *   - Anonymous: no token, 5 uploads/day/IP, 7-day expiry, 5MB
  *   - Authenticated (--token / MINI_TOKEN): permanent by default, no daily cap, 50MB,
- *     and optional lifetime control (--expire / --max-views / --one-time),
- *     custom address (--slug) and Square sharing (--share-to-square)
+ *     metadata (title/category/tags), optional lifetime control
+ *     (--expire / --max-views / --one-time), custom address (--slug) and
+ *     Square sharing (--share-to-square)
  *
  * Zero dependencies. Requires Node.js >= 18 (fetch, FormData, Blob).
  */
@@ -24,6 +25,28 @@ const BASE_URL_DEFAULT = "https://100mini.com";
 const ANON_MAX_SIZE = 5 * 1024 * 1024; // MAX_CONTENT_SIZE
 const USER_MAX_SIZE = 50 * 1024 * 1024; // MAX_USER_CONTENT_SIZE
 const ALLOWED_EXT = [".html", ".htm", ".zip"];
+
+// Categories (must match shared/types/categories.ts)
+const VALID_CATEGORIES = [
+  "general", "language", "math", "physics", "chemistry", "history",
+  "biology", "geography", "tool", "game", "other",
+];
+// Legacy category keys: chinese/english were merged into language
+const LEGACY_CATEGORY_ALIASES = new Map([
+  ["chinese", "language"],
+  ["english", "language"],
+]);
+const MAX_TAGS = 10;
+
+/** Split/dedupe tags the same way the server's normalizeTags() does. */
+function normalizeTags(raw) {
+  return [...new Set(
+    String(raw)
+      .split(/[,，\s]+/)
+      .map((t) => t.trim())
+      .filter(Boolean)
+  )];
+}
 
 // Lifetime options (authenticated uploads only)
 const VALID_EXPIRY = ["permanent", "1h", "1d", "7d", "30d", "custom"];
@@ -79,17 +102,19 @@ Input (exactly one required):
   --content <str> HTML string
   (stdin)         pipe HTML via stdin
 
-Metadata (authenticated):
+Metadata (authenticated; ignored anonymously):
   --title <str>       page title (required for authenticated uploads)
-  --tags <a,b>        comma-separated tags
-  --category <s>      category (default: general)
+  --tags <a,b>        comma/space-separated tags (max 10, deduplicated)
+  --category <cat>    general | language | math | physics | chemistry | history |
+                      biology | geography | tool | game | other (default: general)
+                      (legacy chinese/english are normalized to language)
   --slug <s>          custom address /p/<slug> (costs 10 points)
   --share-to-square   share to the Learning Square (permanent + unlimited views only)
 
 Lifetime options (authenticated; free, no points):
   --expire <p>         permanent | 1h | 1d | 7d | 30d | custom (default: permanent)
   --expire-custom <d>  duration for --expire custom: <n>m/h/d (e.g. 45m, 12h, 5d; max 30d)
-  --max-views <n>      max opens before burning: a positive integer (≤1000) or inf (default: inf)
+  --max-views <n>      max opens before burning: 1-1000 (UI presets 1/3/5/10) or inf (default: inf)
   --one-time           burn-after-reading link (shorthand for --max-views 1)
 
 Common:
@@ -107,6 +132,7 @@ Examples:
   node upload.mjs --token 100m_xxxx --file quiz.html --title "Quiz" --one-time
   node upload.mjs --token 100m_xxxx --file notes.html --title "Notes" --expire 1d
   node upload.mjs --token 100m_xxxx --file draft.html --title "Draft" --expire custom --expire-custom 12h
+  node upload.mjs --token 100m_xxxx --file quiz.html --title "Quiz" --category game --tags quiz,interactive
   node upload.mjs --token 100m_xxxx --file page.html --title "Home" --slug my-home
   cat page.html | node upload.mjs --anonymous
 `.trim();
@@ -190,15 +216,38 @@ async function main() {
     err(2, "--expire-custom requires --expire custom.");
   }
 
-  // Metadata options (authenticated only)
+  // Metadata options (authenticated only; anonymous mode ignores them, so do not validate)
+  let category = "general";
+  let tags = "";
+  if (token) {
+    if (opts.category !== undefined) {
+      const rawCat = String(opts.category).trim().toLowerCase();
+      category = LEGACY_CATEGORY_ALIASES.get(rawCat) || rawCat;
+      if (!VALID_CATEGORIES.includes(category)) {
+        err(2, `Invalid --category "${opts.category}". Use one of: ${VALID_CATEGORIES.join(", ")}.`);
+      }
+    }
+    if (opts.tags !== undefined) {
+      const tagList = normalizeTags(opts.tags);
+      if (tagList.length > MAX_TAGS) {
+        err(2, `Too many --tags (${tagList.length}). Maximum is ${MAX_TAGS}.`);
+      }
+      tags = tagList.join(",");
+    }
+  } else {
+    if (opts.category !== undefined) category = String(opts.category);
+    if (opts.tags !== undefined) tags = String(opts.tags);
+  }
   const slug = typeof opts.slug === "string" ? opts.slug.trim() : "";
   const shareToSquare = !!(opts["share-to-square"] || opts.square);
 
   const usesLifetimeFlags = expiryPreset !== undefined || maxViews !== undefined;
-  const usesAuthOnlyFlags = usesLifetimeFlags || slug !== "" || shareToSquare;
+  const usesMetadataFlags =
+    opts.title !== undefined || opts.category !== undefined || opts.tags !== undefined;
+  const usesAuthOnlyFlags = usesLifetimeFlags || slug !== "" || shareToSquare || usesMetadataFlags;
   if (!token && usesAuthOnlyFlags) {
     process.stderr.write(
-      "Note: --expire / --max-views / --one-time / --slug / --share-to-square apply to authenticated uploads only; ignored in anonymous mode.\n"
+      "Note: --title / --tags / --category / --expire / --max-views / --one-time / --slug / --share-to-square apply to authenticated uploads only; ignored in anonymous mode.\n"
     );
   }
 
@@ -252,8 +301,8 @@ async function main() {
   }
 
   if (opts.title) formData.append("title", opts.title);
-  if (opts.category) formData.append("category", opts.category);
-  if (opts.tags) formData.append("tags", opts.tags);
+  if (opts.category !== undefined) formData.append("category", category);
+  if (opts.tags !== undefined) formData.append("tags", tags);
 
   // Authenticated-only options (server ignores them for anonymous)
   if (token) {
@@ -276,6 +325,28 @@ async function main() {
   const headers = {};
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
+
+    // Preflight the key: the server's auth middleware treats an invalid or
+    // revoked Bearer token as anonymous, which would silently turn a supposed
+    // permanent upload into a 7-day temporary page. Verify it via /api/me.
+    let meRes;
+    try {
+      meRes = await fetch(`${baseUrl}/api/me`, { headers });
+    } catch (e) {
+      err(1, `Network error: ${e.message}`);
+    }
+    let meJson = null;
+    try {
+      meJson = await meRes.json();
+    } catch {
+      /* handled below */
+    }
+    if (!meRes.ok) {
+      err(1, meJson?.error || `Auth check failed (HTTP ${meRes.status})`);
+    }
+    if (!meJson || !meJson.user) {
+      err(1, "Invalid or expired API key");
+    }
   }
 
   // Upload
