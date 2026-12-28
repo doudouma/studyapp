@@ -1373,6 +1373,7 @@
   "components.linksTable.editDialog.useDefault": "通用",
   "components.tagInput.placeholder": "输入标签后按回车添加",
   "components.tagInput.popular": "热门标签",
+  "components.tagInput.suggestions": "标签建议",
   "terms.title": "服务条款",
   "terms.desc": "100mini 服务条款",
   "terms.heading": "服务条款",

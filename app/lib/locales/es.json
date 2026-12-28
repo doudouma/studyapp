@@ -1314,6 +1314,7 @@
   "components.linksTable.editDialog.useDefault": "General",
   "components.tagInput.placeholder": "Escribe una etiqueta y presiona Enter",
   "components.tagInput.popular": "Etiquetas populares",
+  "components.tagInput.suggestions": "Sugerencias de etiquetas",
   "terms.title": "Términos de uso",
   "terms.desc": "Términos de uso de 100mini",
   "terms.heading": "Términos de uso",

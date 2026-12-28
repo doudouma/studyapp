@@ -1373,6 +1373,7 @@
   "components.linksTable.editDialog.useDefault": "General",
   "components.tagInput.placeholder": "Type a tag and press Enter",
   "components.tagInput.popular": "Popular tags",
+  "components.tagInput.suggestions": "Tag suggestions",
   "terms.title": "Terms of Use",
   "terms.desc": "100mini Terms of Use",
   "terms.heading": "Terms of Use",

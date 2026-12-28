@@ -32,7 +32,7 @@ export async function fetchMe() {
   return res.json();
 }
 
-/** 获取公开广场页的热门标签（仅聚合公开分享页面，最多 50 个，前端筛选展示 20 个） */
+/** 获取公开广场页的热门标签（仅聚合公开分享页面，最多 200 个，供前端本地过滤联想） */
 export async function fetchPopularTags(): Promise<string[]> {
   try {
     const res = await apiClient().api.tags.popular.$get();

@@ -62,8 +62,8 @@ export const pagesRoutes = new Hono<AppEnv>()
   // 公开广场热门标签（仅聚合已分享到广场的活跃页面）
   .get("/api/tags/popular", async (c) => {
     if (!c.env.D1) return c.json({ error: "database unavailable" }, 503);
-    // 多取一些，前端排除已选标签后仍能补足快捷区展示数量
-    const tags = await listPopularPublicTags(c.env.D1, 50);
+    // 返回足够多的公开标签供前端本地过滤联想（当前公开标签总量很小）
+    const tags = await listPopularPublicTags(c.env.D1, 200);
     c.header("Cache-Control", "public, max-age=300");
     return c.json({ tags });
   })
