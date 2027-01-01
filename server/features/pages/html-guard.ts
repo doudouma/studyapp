@@ -40,6 +40,13 @@ const AI_SCAN_TOTAL_TIMEOUT_MS = 12000;
 /** 送检的可见文本上限（字符） */
 const MAX_EVIDENCE_TEXT = 2000;
 
+/** 静态解混淆上限：控制同步预检的 CPU 开销，避免恶意页面拖慢上传 */
+const MAX_DECODE_DEPTH = 3;
+const MAX_DECODED_LAYERS = 6;
+const MAX_DECODED_LAYER_CHARS = 1024 * 1024;
+const MAX_DECODED_TOTAL_CHARS = 2 * 1024 * 1024;
+const BASE64_LITERAL_MIN_CHARS = 12;
+
 const BLOCKED_TAGS = ["iframe", "object", "embed", "applet"];
 
 /** 凭证输入框：type=password 之外，攻击者常用 placeholder/name 伪装（type=xx + placeholder=Password） */
@@ -75,6 +82,130 @@ export interface ThreatInfo {
   count: number;
 }
 
+function decodeBase64Literal(raw: string): string | null {
+  try {
+    const binary = atob(raw.replace(/\s+/g, ""));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+function decodeJsStringLiteral(raw: string): string {
+  const simple: Record<string, string> = {
+    n: "\n",
+    r: "\r",
+    t: "\t",
+    b: "\b",
+    f: "\f",
+    v: "\v",
+    "0": "\0",
+    "\\": "\\",
+    '"': '"',
+    "'": "'",
+    "/": "/",
+  };
+  return raw
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_match, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/\\x([0-9a-fA-F]{2})/g, (_match, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/\\([nrtbfv0\\'"/])/g, (_match, ch: string) => simple[ch] ?? ch);
+}
+
+/** 提取 document.write("...") 的字符串参数并解开 JS 转义（用于识别脚本写入式钓鱼页） */
+function extractDocumentWritePayloads(text: string): string[] {
+  if (!/document\s*\.\s*write\s*\(/.test(text)) return [];
+  const out: string[] = [];
+  const re = /document\s*\.\s*write\s*\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')\s*\)/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text)) !== null) {
+    const raw = match[1] ?? match[2] ?? "";
+    if (raw) out.push(decodeJsStringLiteral(raw));
+  }
+  return out;
+}
+
+function hasEncodedEscapes(text: string): boolean {
+  // 只有出现明显的 HTML 字符转义，或大量 unicode/hex 转义时才尝试解码，
+  // 避免对普通页面里零星的 \u 字符串做无谓的全量替换。
+  if (/\\u003[cC]/.test(text) || /\\x3[cC]/.test(text)) return true;
+  return hasAtLeastMatches(text, /\\u[0-9a-fA-F]{4}/g, 8) || hasAtLeastMatches(text, /\\x[0-9a-fA-F]{2}/g, 8);
+}
+
+function hasAtLeastMatches(text: string, pattern: RegExp, threshold: number): boolean {
+  let count = 0;
+  while (pattern.exec(text) !== null) {
+    if (++count >= threshold) return true;
+  }
+  return false;
+}
+
+/**
+ * 静态解混淆：解开 atob("...") 以及 \uXXXX / \xNN 转义，返回 [原始层, 解码层...]。
+ * 解码结果作为独立层收集（不保留 script 外壳），这样 stripTags 能把它当 HTML 处理。
+ * 仅做有上限的静态解码，不执行任何脚本；无混淆痕迹时零成本返回原数组。
+ */
+export function decodeObfuscatedLayers(html: string): string[] {
+  const layers = [html];
+  if (!/atob\s*\(|\\u[0-9a-fA-F]{4}|\\x[0-9a-fA-F]{2}/.test(html)) return layers;
+
+  const seen = new Set<string>([html]);
+  const queue: { text: string; depth: number }[] = [{ text: html, depth: 0 }];
+  let totalChars = html.length;
+
+  const pushLayer = (text: string, depth: number) => {
+    if (!text || layers.length >= MAX_DECODED_LAYERS) return;
+    if (text.length > MAX_DECODED_LAYER_CHARS) return;
+    if (totalChars + text.length > MAX_DECODED_TOTAL_CHARS) return;
+    if (seen.has(text)) return;
+    seen.add(text);
+    totalChars += text.length;
+    layers.push(text);
+    queue.push({ text, depth });
+  };
+
+  while (queue.length > 0 && layers.length < MAX_DECODED_LAYERS) {
+    const { text: current, depth } = queue.shift()!;
+    if (depth >= MAX_DECODE_DEPTH) continue;
+
+    if (current.length <= MAX_DECODED_LAYER_CHARS * 4 && /atob\s*\(/.test(current)) {
+      const re = new RegExp(
+        `atob\\(\\s*(["'])([A-Za-z0-9+/=\\s]{${BASE64_LITERAL_MIN_CHARS},})\\1\\s*\\)`,
+        "g",
+      );
+      let match: RegExpExecArray | null;
+      while ((match = re.exec(current)) !== null) {
+        const decoded = decodeBase64Literal(match[2]);
+        if (decoded !== null) pushLayer(decoded, depth + 1);
+        if (layers.length >= MAX_DECODED_LAYERS) break;
+      }
+    }
+
+    for (const payload of extractDocumentWritePayloads(current)) {
+      pushLayer(payload, depth + 1);
+      if (layers.length >= MAX_DECODED_LAYERS) break;
+    }
+
+    if (layers.length >= MAX_DECODED_LAYERS) break;
+
+    if (current.length <= MAX_DECODED_LAYER_CHARS && hasEncodedEscapes(current)) {
+      let escapesDecoded = false;
+      let unescaped = current.replace(/\\u([0-9a-fA-F]{4})/g, (_match, hex: string) => {
+        escapesDecoded = true;
+        return String.fromCharCode(parseInt(hex, 16));
+      });
+      unescaped = unescaped.replace(/\\x([0-9a-fA-F]{2})/g, (_match, hex: string) => {
+        escapesDecoded = true;
+        return String.fromCharCode(parseInt(hex, 16));
+      });
+      if (escapesDecoded && unescaped !== current) pushLayer(unescaped, depth + 1);
+    }
+  }
+
+  return layers;
+}
+
 export interface HtmlGuardResult {
   safe: boolean;
   threats: ThreatInfo[];
@@ -89,13 +220,19 @@ export interface HtmlGuardResult {
 export function detectAndSanitizeHtml(html: string): HtmlGuardResult {
   const threats: ThreatInfo[] = [];
   let sanitizedHtml = html;
+  const layers = decodeObfuscatedLayers(html);
 
-  // 检测并剥离危险标签
+  // 检测并剥离危险标签；混淆层里藏的同样算（无法简单净化，直接拒绝）
   for (const tag of BLOCKED_TAGS) {
     const regex = buildTagRegex(tag);
     const matches = sanitizedHtml.match(regex);
-    if (matches) {
-      threats.push({ label: tag, count: matches.length });
+    let count = matches?.length ?? 0;
+    for (const layer of layers.slice(1)) {
+      const layerMatches = layer.match(buildTagRegex(tag));
+      if (layerMatches && layerMatches.length > count) count = layerMatches.length;
+    }
+    if (count > 0) {
+      threats.push({ label: tag, count });
       sanitizedHtml = sanitizedHtml.replace(regex, "");
     }
   }
@@ -111,16 +248,18 @@ export function detectAndSanitizeHtml(html: string): HtmlGuardResult {
  * 从 HTML 中提取所有外部域名（form action、a href、img src 等）
  */
 export function extractDomains(html: string): string[] {
-  const urlPattern = /(?:href|src|action)\s*=\s*["']?(https?:\/\/[^"'\s>]+)/gi;
   const domains = new Set<string>();
-  let match: RegExpExecArray | null;
-  while ((match = urlPattern.exec(html)) !== null) {
-    try {
-      const url = new URL(match[1]);
-      if (!url.hostname.match(/^(localhost|127\.|192\.|10\.|172\.)/)) {
-        domains.add(url.hostname);
-      }
-    } catch {}
+  for (const layer of decodeObfuscatedLayers(html)) {
+    const urlPattern = /(?:href|src|action)\s*=\s*["']?(https?:\/\/[^"'\s>]+)/gi;
+    let match: RegExpExecArray | null;
+    while ((match = urlPattern.exec(layer)) !== null) {
+      try {
+        const url = new URL(match[1]);
+        if (!url.hostname.match(/^(localhost|127\.|192\.|10\.|172\.)/)) {
+          domains.add(url.hostname);
+        }
+      } catch {}
+    }
   }
   return [...domains];
 }
@@ -172,6 +311,7 @@ const BRAND_WORDS = [
   "facebook", "instagram", "whatsapp", "telegram", "paypal", "netflix", "amazon",
   "coinbase", "binance", "metamask", "wallet connect", "dhl", "fedex",
   "wechat", "weixin", "alipay", "taobao", "jd.com", "unionpay",
+  "cpanel", "roundcube",
   "微信", "支付宝", "淘宝", "京东", "银联",
 ];
 
@@ -182,6 +322,8 @@ const LOGIN_PHRASES = [
   "re-enter your password", "enter your details", "verify your identity",
   "unlock your account", "confirm your identity", "update your payment", "billing problem",
   "pdf is protected", "protected pdf",
+  "session is about to expire", "session expired", "please verify again", "please verify",
+  "your mailbox", "log in to continue",
   "安全验证", "身份验证", "账户被冻结", "账号异常", "重新登录", "请验证", "支付密码", "银行卡号",
 ];
 
@@ -283,10 +425,10 @@ function findJsRedirects(html: string): string[] {
 }
 
 /**
- * 抽取判断钓鱼所需的结构证据。
+ * 抽取判断钓鱼所需的结构证据（单层）。
  * 只读 HTML 结构，不执行任何内容；文本会去掉 script/style。
  */
-export function analyzeHtml(html: string): { signals: PhishingSignals; text: string } {
+function analyzeSingleLayer(html: string): { signals: PhishingSignals; text: string } {
   const text = stripTags(html);
   const lower = text.toLowerCase();
 
@@ -345,42 +487,87 @@ export function analyzeHtml(html: string): { signals: PhishingSignals; text: str
   const obfuscatedJs =
     /\beval\s*\(\s*(atob|unescape)\s*\(/.test(html) ||
     /document\s*\.\s*write\s*\(\s*unescape\s*\(/.test(html) ||
+    /\batob\s*\(\s*["'`]/.test(html) ||
     /String\.fromCharCode\s*\((?:\s*\d+\s*,){7,}/.test(html);
 
   const promptInjection = PROMPT_INJECTION_RE.test(text);
-
-  // 证据分：只用来决定「模型判钓鱼时能不能下架」，不单独下架
-  let score = 0;
-  if (passwordFields > 0) score += 2;
-  if (credentialFields > passwordFields) score += 2; // 伪装成非 password 的凭证框
-  if (secretFields > 0) score += 3;
-  if (exfilChannels.length > 0) score += 2;
-  if (externalFormActions.size > 0) score += 1;
-  if (externalRedirects.size > 0) score += 2;
-  if (obfuscatedJs) score += 1;
-  if (brands.length > 0) score += 1;
-  if (loginPhrases.length > 0) score += 1;
-  if (cryptoAddresses.length > 0 && paymentPhrases.length >= 2) score += 2;
-  if (promptInjection) score += 1;
-
-  return {
-    text: text.slice(0, MAX_EVIDENCE_TEXT),
-    signals: {
-      passwordFields,
-      credentialFields,
-      secretFields,
-      exfilChannels,
-      cryptoAddresses,
-      paymentPhrases,
-      externalFormActions: [...externalFormActions].slice(0, 5),
-      externalRedirects: [...externalRedirects].slice(0, 5),
-      brands,
-      loginPhrases,
-      obfuscatedJs,
-      promptInjection,
-      score,
-    },
+  const signals: PhishingSignals = {
+    passwordFields,
+    credentialFields,
+    secretFields,
+    exfilChannels,
+    cryptoAddresses,
+    paymentPhrases,
+    externalFormActions: [...externalFormActions].slice(0, 5),
+    externalRedirects: [...externalRedirects].slice(0, 5),
+    brands,
+    loginPhrases,
+    obfuscatedJs,
+    promptInjection,
+    score: 0,
   };
+  signals.score = computeSignalsScore(signals);
+
+  return { text: text.slice(0, MAX_EVIDENCE_TEXT), signals };
+}
+
+/** 证据分：只用来决定「模型判钓鱼时能不能下架」，不单独下架 */
+function computeSignalsScore(signals: PhishingSignals): number {
+  let score = 0;
+  if (signals.passwordFields > 0) score += 2;
+  if (signals.credentialFields > signals.passwordFields) score += 2; // 伪装成非 password 的凭证框
+  if (signals.secretFields > 0) score += 3;
+  if (signals.exfilChannels.length > 0) score += 2;
+  if (signals.externalFormActions.length > 0) score += 1;
+  if (signals.externalRedirects.length > 0) score += 2;
+  if (signals.obfuscatedJs) score += 1;
+  if (signals.brands.length > 0) score += 1;
+  if (signals.loginPhrases.length > 0) score += 1;
+  if (signals.cryptoAddresses.length > 0 && signals.paymentPhrases.length >= 2) score += 2;
+  if (signals.promptInjection) score += 1;
+  return score;
+}
+
+function uniqueStrings(values: string[], limit?: number): string[] {
+  const out = [...new Set(values)];
+  return limit === undefined ? out : out.slice(0, limit);
+}
+
+/**
+ * 抽取判断钓鱼所需的结构证据：原始 HTML + 静态解混淆后的各层合并。
+ * 多层里任意一层出现信号都算（例如 atob/document.write 包裹的仿冒登录页）。
+ */
+export function analyzeHtml(html: string): { signals: PhishingSignals; text: string } {
+  const layers = decodeObfuscatedLayers(html);
+  if (layers.length === 1) return analyzeSingleLayer(html);
+
+  const results = layers.map((layer) => analyzeSingleLayer(layer));
+  const signalsList = results.map((r) => r.signals);
+
+  const merged: PhishingSignals = {
+    passwordFields: Math.max(...signalsList.map((s) => s.passwordFields)),
+    credentialFields: Math.max(...signalsList.map((s) => s.credentialFields)),
+    secretFields: Math.max(...signalsList.map((s) => s.secretFields)),
+    exfilChannels: uniqueStrings(signalsList.flatMap((s) => s.exfilChannels)),
+    cryptoAddresses: uniqueStrings(signalsList.flatMap((s) => s.cryptoAddresses), 5),
+    paymentPhrases: uniqueStrings(signalsList.flatMap((s) => s.paymentPhrases)),
+    externalFormActions: uniqueStrings(signalsList.flatMap((s) => s.externalFormActions), 5),
+    externalRedirects: uniqueStrings(signalsList.flatMap((s) => s.externalRedirects), 5),
+    brands: uniqueStrings(signalsList.flatMap((s) => s.brands)),
+    loginPhrases: uniqueStrings(signalsList.flatMap((s) => s.loginPhrases)),
+    obfuscatedJs: signalsList.some((s) => s.obfuscatedJs),
+    promptInjection: signalsList.some((s) => s.promptInjection),
+    score: 0,
+  };
+  merged.score = computeSignalsScore(merged);
+
+  const text = results
+    .map((r) => r.text)
+    .filter(Boolean)
+    .join(" ")
+    .slice(0, MAX_EVIDENCE_TEXT);
+
+  return { signals: merged, text };
 }
 
 /** 解析模型输出：只认 JSON，不再用 includes("unsafe") 猜 */
