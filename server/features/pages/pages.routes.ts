@@ -118,13 +118,14 @@ export const pagesRoutes = new Hono<AppEnv>()
     const ct = c.req.header("content-type") || "";
 
     /** 更新成功后把新内容再送一次后台 AI 扫描（确定性检查已在 service 内同步做过） */
-    const scheduleScan = async (html: string | undefined) => {
+    const scheduleScan = async (html: string | undefined, prepared?: Parameters<typeof scanHtmlInBackground>[4]) => {
       if (!html) return;
       const task = scanHtmlInBackground(
         { d1: c.env.D1, bucket: c.env.BUCKET, ai: c.env.AI },
         pageId,
         html,
-        false
+        false,
+        prepared
       );
       try {
         c.executionCtx.waitUntil(task);
@@ -140,7 +141,7 @@ export const pagesRoutes = new Hono<AppEnv>()
       if (file instanceof File) {
         fileInput = { bytes: new Uint8Array(await file.arrayBuffer()), filename: file.name };
       }
-      const { _html, ...response } = await updateOwnPage({
+      const { _html, _prepared, ...response } = await updateOwnPage({
         d1: c.env.D1,
         bucket: c.env.BUCKET,
         userId: user.id,
@@ -151,7 +152,7 @@ export const pagesRoutes = new Hono<AppEnv>()
         slug: typeof body.slug === "string" ? body.slug : undefined,
         file: fileInput,
       });
-      await scheduleScan(_html);
+      await scheduleScan(_html, _prepared);
       return c.json(response);
     }
 
@@ -162,7 +163,7 @@ export const pagesRoutes = new Hono<AppEnv>()
       slug?: string;
       content?: string;
     }>();
-    const { _html, ...response } = await updateOwnPage({
+    const { _html, _prepared, ...response } = await updateOwnPage({
       d1: c.env.D1,
       bucket: c.env.BUCKET,
       userId: user.id,
@@ -173,7 +174,7 @@ export const pagesRoutes = new Hono<AppEnv>()
       slug: body.slug,
       content: body.content,
     });
-    await scheduleScan(_html);
+    await scheduleScan(_html, _prepared);
     return c.json(response);
   })
 
@@ -284,6 +285,7 @@ export const pagesRoutes = new Hono<AppEnv>()
         result.id,
         result._html,
         result._isAnonymous,
+        result._prepared,
       );
     })();
 
@@ -294,7 +296,7 @@ export const pagesRoutes = new Hono<AppEnv>()
     }
 
     // 剥离内部字段后返回
-    const { _html, _isAnonymous, ...response } = result;
+    const { _html, _isAnonymous, _prepared, ...response } = result;
     return c.json(response);
   })
 

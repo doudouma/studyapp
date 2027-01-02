@@ -5,6 +5,7 @@ vi.mock("../server/features/pages/html-guard", () => ({
   extractDomains: vi.fn(),
   checkDomainsWithPhishDestroy: vi.fn(),
   detectWithAi: vi.fn(),
+  prepareHtmlScan: vi.fn(() => ({})),
 }));
 
 vi.mock("../server/features/pages/pages.storage", () => ({

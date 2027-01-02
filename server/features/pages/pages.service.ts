@@ -34,7 +34,12 @@ import {
   isExpiredByUploaded,
 } from "./pages.storage";
 import { injectBanner, transformFlatPageStream, buildTailTags, hardenOutboundLinks, notFoundHtml, blockedHtml, burnedHtml, isLikelyCrawler, detectLangFromHeader } from "./pages.render";
-import { detectAndSanitizeHtml, detectDeterministicThreat } from "./html-guard";
+import {
+  detectAndSanitizeHtml,
+  detectDeterministicThreat,
+  prepareHtmlScan,
+  type HtmlScanContext,
+} from "./html-guard";
 import type { Lang } from "../../../app/lib/lang";
 import { log } from "../../lib/log";
 import { insertUploadLog, insertScanLog, getLatestBlockedScan } from "../admin/upload-log.repo";
@@ -246,7 +251,7 @@ export interface UpdatePageInput {
 
 export async function updateOwnPage(
   input: UpdatePageInput
-): Promise<UpdatePageResponse & { _html?: string }> {
+): Promise<UpdatePageResponse & { _html?: string; _prepared?: HtmlScanContext }> {
   const { d1, bucket, userId, pageId } = input;
   const record = await getPageRecord(d1, pageId);
   if (!record || record.userId !== userId) throw new ServiceError(404, "页面不存在");
@@ -316,6 +321,7 @@ export async function updateOwnPage(
   // 更新内容同样要在替换 R2 对象之前过同步预检：
   // 否则「先传正常页、再 PATCH 成钓鱼页」可以完全绕过上传时的扫描。
   let nextHtml: string | undefined;
+  let nextPrepared: HtmlScanContext | undefined;
   if (preparedFile) {
     nextHtml = extractPreparedHtml(preparedFile);
     if (preparedFile.entries) {
@@ -326,7 +332,7 @@ export async function updateOwnPage(
     }
   }
   if (input.content !== undefined) nextHtml = input.content;
-  if (nextHtml !== undefined) assertHtmlPublishable(nextHtml);
+  if (nextHtml !== undefined) nextPrepared = assertHtmlPublishable(nextHtml);
 
   if (Object.keys(updates).length > 0) {
     try {
@@ -355,7 +361,12 @@ export async function updateOwnPage(
   }
 
   const updated = (await getPageRecord(d1, pageId))!;
-  return { success: true, page: toUserPageItem(updated as UserPageRow), _html: nextHtml };
+  return {
+    success: true,
+    page: toUserPageItem(updated as UserPageRow),
+    _html: nextHtml,
+    _prepared: nextPrepared,
+  };
 }
 
 /** 用新文件整体替换页面的 R2 对象（ZIP: 清空 {id}/ 前缀重写；单 HTML: 覆盖并清理 ZIP 残留） */
@@ -404,8 +415,9 @@ async function replacePageObjects(bucket: R2Bucket, pageId: string, prepared: Pr
  * 确定性的高危结构（iframe/object、密码表单外发、凭证外发、资金盘模板）提前
  * 到落库之前，命中直接 400，不产生可访问的页面。
  */
-function assertHtmlPublishable(html: string): void {
-  const guard = detectAndSanitizeHtml(html);
+function assertHtmlPublishable(html: string): HtmlScanContext {
+  const prepared = prepareHtmlScan(html);
+  const guard = detectAndSanitizeHtml(html, prepared);
   if (!guard.safe) {
     log.warn("发布预检拦截", {
       reason: "regex",
@@ -414,7 +426,7 @@ function assertHtmlPublishable(html: string): void {
     throw new ServiceError(400, "页面包含不允许的代码（iframe/object/embed/applet），请移除后重试");
   }
 
-  const threat = detectDeterministicThreat(html);
+  const threat = detectDeterministicThreat(html, prepared);
   if (threat.blocked) {
     log.warn("发布预检拦截", {
       reason: "phishing",
@@ -423,6 +435,7 @@ function assertHtmlPublishable(html: string): void {
     });
     throw new ServiceError(400, "页面疑似钓鱼或诈骗内容，已拒绝发布");
   }
+  return prepared;
 }
 
 /** 从准备上传的文件中取出主 HTML（ZIP 取 index.html / 第一个 .html） */
@@ -460,7 +473,9 @@ export interface CreateUploadInput {
   file?: PageFileInput;
 }
 
-export async function createUpload(input: CreateUploadInput): Promise<UploadResult & { _html: string; _isAnonymous: boolean }> {
+export async function createUpload(
+  input: CreateUploadInput,
+): Promise<UploadResult & { _html: string; _isAnonymous: boolean; _prepared: HtmlScanContext }> {
   const { d1, bucket, user } = input;
   const title = input.title.trim();
 
@@ -576,7 +591,7 @@ export async function createUpload(input: CreateUploadInput): Promise<UploadResu
     throw new ServiceError(400, "请提供 HTML 内容或上传文件");
   }
 
-  assertHtmlPublishable(html);
+  const prepared = assertHtmlPublishable(html);
   // ZIP 里的其他 .html 也可能被直接访问（/p/{id}/login.html），逐个过同一套预检
   if (zipEntries) {
     for (const [name, data] of Object.entries(zipEntries)) {
@@ -712,6 +727,7 @@ export async function createUpload(input: CreateUploadInput): Promise<UploadResu
     /** @internal 后台扫描用，不暴露给前端 */
     _html: html,
     _isAnonymous: isAnonymous,
+    _prepared: prepared,
   };
 }
 
@@ -733,14 +749,22 @@ export async function scanHtmlInBackground(
   pageId: string,
   html: string,
   isAnonymous: boolean,
+  preparedArg?: HtmlScanContext,
 ): Promise<void> {
   try {
-    const { detectAndSanitizeHtml, extractDomains, checkDomainsWithPhishDestroy, detectWithAi } = await import("./html-guard");
+    const {
+      detectAndSanitizeHtml,
+      extractDomains,
+      checkDomainsWithPhishDestroy,
+      detectWithAi,
+      prepareHtmlScan,
+    } = await import("./html-guard");
+    const prepared = preparedArg ?? prepareHtmlScan(html);
 
     log.info("审核开始", { pageId, isAnonymous, htmlLength: html.length });
 
     // 1. 正则检测 + 净化
-    const guard = detectAndSanitizeHtml(html);
+    const guard = detectAndSanitizeHtml(html, prepared);
     if (!guard.safe) {
       log.warn("审核不通过", { pageId, status: "blocked", reason: "regex", threats: guard.threats });
       if (ctx.d1) {
@@ -755,7 +779,7 @@ export async function scanHtmlInBackground(
     }
 
     // 2. 钓鱼域名检查
-    const domains = extractDomains(html);
+    const domains = extractDomains(html, prepared);
     if (domains.length > 0) {
       const domainCheck = await checkDomainsWithPhishDestroy(domains);
       if (!domainCheck.safe) {
@@ -775,7 +799,7 @@ export async function scanHtmlInBackground(
     // 3. 结构化证据 + AI 复核（AI 单独判 unsafe 不下架，见 html-guard 注释）
     let aiResult: Awaited<ReturnType<typeof detectWithAi>> | undefined;
     if (ctx.ai) {
-      aiResult = await detectWithAi(ctx.ai, html);
+      aiResult = await detectWithAi(ctx.ai, html, prepared);
       log.info("AI 审核结果", {
         pageId,
         verdict: aiResult.verdict,
