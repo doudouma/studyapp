@@ -15,13 +15,11 @@ export function escapeHtml(str: string): string {
   }[c] || c));
 }
 
-export function injectBanner(
-  html: string,
+/** 需要插在 `</head>` 之前的标签（meta robots + SEO/OG）。 */
+export function buildTailTags(
   meta?: { title?: string; description?: string; url?: string },
-  baseHref?: string,
   noindex = false
 ): string {
-  const baseTag = baseHref ? `<base href="${escapeHtml(baseHref)}">` : "";
   // Anonymous tmp uploads are ephemeral (auto-destroyed after 7 days) and never
   // reviewed, so they get a meta noindex on top of the robots.txt block on /p/*.
   // Shared pages need no per-page gate any more: /p/ as a whole is Disallowed.
@@ -38,12 +36,200 @@ export function injectBanner(
     <meta name="twitter:description" content="${escapeHtml(meta.description || "来自 100mini 的学习页面")}">
     <link rel="canonical" href="${escapeHtml(meta.url || "")}">
   ` : "";
+  return robotsTag + seoTags;
+}
+
+export function injectBanner(
+  html: string,
+  meta?: { title?: string; description?: string; url?: string },
+  baseHref?: string,
+  noindex = false
+): string {
+  const baseTag = baseHref ? `<base href="${escapeHtml(baseHref)}">` : "";
+  const tailTags = buildTailTags(meta, noindex);
 
   let result = html;
   if (baseTag) result = result.replace(/<head\b[^>]*>/i, (m) => `${m}${baseTag}`);
-  const tailTags = robotsTag + seoTags;
   if (tailTags) result = result.replace(/<\/head\s*>/i, (m) => `${tailTags}${m}`);
   return result;
+}
+
+const ANCHOR_TAG_MAX_BYTES = 16 * 1024;
+const HEAD_CLOSE_LITERAL = [0x3c, 0x2f, 0x68, 0x65, 0x61, 0x64]; // </head
+
+function isAsciiWordByte(b: number): boolean {
+  return (b >= 0x30 && b <= 0x39) || (b >= 0x41 && b <= 0x5a) || (b >= 0x61 && b <= 0x7a) || b === 0x5f;
+}
+
+function isHtmlWhitespaceByte(b: number): boolean {
+  return b === 0x20 || b === 0x09 || b === 0x0a || b === 0x0d || b === 0x0c;
+}
+
+function asciiLowerByte(b: number): number {
+  return b >= 0x41 && b <= 0x5a ? b + 0x20 : b;
+}
+
+type HeadCloseCheck = { state: "match"; end: number } | { state: "incomplete" } | { state: "nomatch" };
+
+/** 在字节级匹配 `</head\s*>`（大小写不敏感，空白仅按 HTML ASCII 空白算），跨 chunk 时返回 incomplete */
+function checkHeadCloseAt(data: Uint8Array, start: number): HeadCloseCheck {
+  let p = start;
+  for (let k = 0; k < HEAD_CLOSE_LITERAL.length; k++, p++) {
+    if (p >= data.length) return { state: "incomplete" };
+    if (asciiLowerByte(data[p]) !== HEAD_CLOSE_LITERAL[k]) return { state: "nomatch" };
+  }
+  while (p < data.length) {
+    const b = data[p];
+    if (isHtmlWhitespaceByte(b)) { p++; continue; }
+    if (b === 0x3e) return { state: "match", end: p + 1 };
+    return { state: "nomatch" };
+  }
+  return { state: "incomplete" };
+}
+
+export interface FlatPageStreamOptions {
+  /** 插在第一个 `</head\s*>` 之前的标签；空串不插入 */
+  tailTags?: string;
+  /** 是否顺便对 `<a ...>` 外链做 hardenOutboundLinks 重写（默认 true） */
+  hardenLinks?: boolean;
+  /** 单个 `<a ...>` 标签最多缓冲多少字节，防止畸形页面无限缓冲 */
+  maxAnchorTagBytes?: number;
+}
+
+/**
+ * 大页面（扁平单文件 HTML）的流式等价物：`injectBanner` 的 tailTags 注入 +
+ * `hardenOutboundLinks`，逐字节扫描、按需改写，不再把整篇 HTML 解码成字符串再重建。
+ *
+ * - `</head>` 不再限于开头 N KB，会一直流式扫到出现或 EOF；
+ * - 只对命中的 `<a ...>` / `</head...>` 标签做解码/编码，其余字节通过 subarray 原样透传，
+ *   不会因 chunk 切在多字节 UTF-8 字符中间而损坏内容；
+ * - 仅用于扁平页面；ZIP 页的 `<base>` 注入仍走 injectBanner 非流式路径。
+ */
+export async function transformFlatPageStream(
+  body: ReadableStream<Uint8Array>,
+  options: FlatPageStreamOptions = {}
+): Promise<ReadableStream<Uint8Array>> {
+  const tailTags = options.tailTags ?? "";
+  const hardenLinks = options.hardenLinks ?? true;
+  const maxAnchorTagBytes = options.maxAnchorTagBytes ?? ANCHOR_TAG_MAX_BYTES;
+  if (!tailTags && !hardenLinks) return body;
+
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+  const insertion = tailTags ? encoder.encode(tailTags) : null;
+  const reader = body.getReader();
+  let carry: Uint8Array | null = null;
+  let headInserted = insertion === null;
+
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) {
+          if (carry) controller.enqueue(carry);
+          carry = null;
+          controller.close();
+          return;
+        }
+        if (!value || value.byteLength === 0) continue;
+
+        let data: Uint8Array;
+        if (carry) {
+          data = new Uint8Array(carry.byteLength + value.byteLength);
+          data.set(carry, 0);
+          data.set(value, carry.byteLength);
+          carry = null;
+        } else {
+          data = value;
+        }
+
+        const parts: Uint8Array[] = [];
+        let emitFrom = 0;
+        let i = 0;
+        let holdTail = false;
+
+        while (i < data.length) {
+          const lt = data.indexOf(0x3c, i); // 下一个 '<'（原生字节查找）
+          if (lt === -1) break;
+          i = lt;
+
+          // '<' 是最后一个字节：需要下一个 chunk 才能判断
+          if (i + 1 >= data.length) {
+            if (i > emitFrom) parts.push(data.subarray(emitFrom, i));
+            carry = data.slice(i);
+            holdTail = true;
+            break;
+          }
+
+          const b1 = data[i + 1];
+          if (b1 === 0x2f && !headInserted) {
+            const check = checkHeadCloseAt(data, i);
+            if (check.state === "incomplete") {
+              if (i > emitFrom) parts.push(data.subarray(emitFrom, i));
+              carry = data.slice(i);
+              holdTail = true;
+              break;
+            }
+            if (check.state === "match" && insertion) {
+              if (i > emitFrom) parts.push(data.subarray(emitFrom, i));
+              parts.push(insertion);
+              parts.push(data.subarray(i, check.end));
+              emitFrom = check.end;
+              i = check.end;
+              headInserted = true;
+              continue;
+            }
+            i++;
+            continue;
+          }
+
+          if (hardenLinks && (b1 === 0x61 || b1 === 0x41)) {
+            // 需要看到 'a' 后面的字节才能判断 \b（词边界）
+            if (i + 2 >= data.length) {
+              if (i > emitFrom) parts.push(data.subarray(emitFrom, i));
+              carry = data.slice(i);
+              holdTail = true;
+              break;
+            }
+            if (isAsciiWordByte(data[i + 2])) { i++; continue; }
+
+            const gt = data.indexOf(0x3e, i + 2);
+            if (gt === -1) {
+              if (data.length - i > maxAnchorTagBytes) { i++; continue; }
+              if (i > emitFrom) parts.push(data.subarray(emitFrom, i));
+              carry = data.slice(i);
+              holdTail = true;
+              break;
+            }
+            if (gt - i + 1 > maxAnchorTagBytes) { i++; continue; }
+
+            const tagBytes = data.subarray(i, gt + 1);
+            const tagStr = decoder.decode(tagBytes);
+            const hardened = hardenOutboundLinks(tagStr);
+            if (hardened !== tagStr) {
+              if (i > emitFrom) parts.push(data.subarray(emitFrom, i));
+              parts.push(encoder.encode(hardened));
+              emitFrom = gt + 1;
+            }
+            i = gt + 1;
+            continue;
+          }
+
+          i++;
+        }
+
+        if (!holdTail && emitFrom < data.length) parts.push(data.subarray(emitFrom));
+        if (parts.length > 0) {
+          for (const part of parts) if (part.byteLength > 0) controller.enqueue(part);
+          return;
+        }
+        // 整块都处于待定状态（例如 chunk 以 '<a' 结尾），继续读下一个 chunk
+      }
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
 }
 
 /**

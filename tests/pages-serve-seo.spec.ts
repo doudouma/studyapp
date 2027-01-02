@@ -29,6 +29,28 @@ function makeBucket(html: string, key = "abc1234.html") {
   return { bucket: { get } as unknown as R2Bucket, get };
 }
 
+/** 大文件用：只有流式 body，text() 被调用就报错（模拟不应再整篇解码） */
+function makeLargeBucket(html: string, key = "abc1234.html") {
+  const bytes = new TextEncoder().encode(html);
+  const text = vi.fn(async () => {
+    throw new Error("large page should be streamed, not decoded with text()");
+  });
+  const obj = {
+    key,
+    uploaded: new Date(),
+    size: bytes.byteLength,
+    text,
+    body: new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes);
+        controller.close();
+      },
+    }),
+  };
+  const get = vi.fn(async (path: string) => (path === key ? obj : null));
+  return { bucket: { get } as unknown as R2Bucket, get, obj, text };
+}
+
 function makeRecord(patch: Record<string, unknown> = {}) {
   return {
     id: "abc1234",
@@ -102,5 +124,91 @@ describe("serveUserPage - 收录门槛", () => {
     mockGetPageRecord.mockResolvedValue(makeRecord({ isSharedToSquare: false }));
     const res = await serve("<html><head></head><body>private</body></html>");
     expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+  });
+});
+
+describe("serveUserPage - 大页面流式直出", () => {
+  const BIG = 300 * 1024;
+  const pad = "x".repeat(BIG);
+
+  it("大匿名 tmp 页：流式返回，不整篇 text()、保留 meta robots 与外链 rel、只探测一次 R2", async () => {
+    mockGetPageRecord.mockResolvedValue(null as never);
+    const html = `<html><head><title>big</title>${pad}</head><body><a href="https://example.com">x</a>${pad}</body></html>`;
+    const { bucket, get, text } = makeLargeBucket(html, "tmp/abc1234.html");
+    const res = await serveUserPage(
+      { d1: {} as D1Database, bucket, userAgent: CRAWLER_UA },
+      "abc1234",
+      "en",
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(text).not.toHaveBeenCalled();
+    // 匿名单文件页一次命中 tmp/{id}.html，不再从 {id}/index.html 开始白跑三次 miss
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(get).toHaveBeenCalledWith("tmp/abc1234.html");
+    const body = await res.text();
+    expect(body).toBe(
+      html
+        .replace("</head>", '<meta name="robots" content="noindex, nofollow"></head>')
+        .replace('<a href="https://example.com">', '<a href="https://example.com" rel="nofollow ugc noopener">'),
+    );
+  });
+
+  it("大登录页：流式在 </head> 前注入 SEO/OG 标签并硬化外链，不整篇解码", async () => {
+    mockGetPageRecord.mockResolvedValue(makeRecord());
+    const head = "<!doctype html><html><head><title>Old</title></head><body>";
+    const tail = `<p>${pad}</p></body></html>`;
+    const html = head + `<a href="https://example.com">x</a>` + tail;
+    const { bucket, text } = makeLargeBucket(html, "abc1234.html");
+    const res = await serveUserPage(
+      { d1: {} as D1Database, bucket, userAgent: CRAWLER_UA },
+      "abc1234",
+      "en",
+    );
+    expect(res.status).toBe(200);
+    expect(text).not.toHaveBeenCalled();
+    const body = await res.text();
+    // SEO 标签插在 </head> 之前
+    const headIdx = body.indexOf("</head>");
+    expect(headIdx).toBeGreaterThan(0);
+    expect(body.slice(0, headIdx)).toContain('property="og:title"');
+    expect(body.slice(0, headIdx)).toContain("My study page | 100mini");
+    expect(body.slice(0, headIdx)).toContain('rel="canonical"');
+    // 其余内容保持，外链 rel 仍被补上
+    expect(body.slice(headIdx)).toBe(
+      `</head><body><a href="https://example.com" rel="nofollow ugc noopener">x</a>` + tail,
+    );
+  });
+
+  it("大登录页全文没有 </head>：外链 rel 仍硬化，不注入 SEO 标签", async () => {
+    mockGetPageRecord.mockResolvedValue(makeRecord());
+    const html = `<div>${pad}<a href="https://example.com">x</a></div>`;
+    const { bucket, text } = makeLargeBucket(html, "abc1234.html");
+    const res = await serveUserPage(
+      { d1: {} as D1Database, bucket, userAgent: CRAWLER_UA },
+      "abc1234",
+      "en",
+    );
+    expect(res.status).toBe(200);
+    expect(text).not.toHaveBeenCalled();
+    expect(await res.text()).toBe('<div>' + pad + '<a href="https://example.com" rel="nofollow ugc noopener">x</a></div>');
+  });
+
+  it("大页面的 </head> 在 128KB 之后仍能注入 SEO 标签", async () => {
+    mockGetPageRecord.mockResolvedValue(makeRecord());
+    const headPad = "x".repeat(300 * 1024);
+    const html = `<!doctype html><html><head>${headPad}</head><body>body</body></html>`;
+    const { bucket, text } = makeLargeBucket(html, "abc1234.html");
+    const res = await serveUserPage(
+      { d1: {} as D1Database, bucket, userAgent: CRAWLER_UA },
+      "abc1234",
+      "en",
+    );
+    expect(res.status).toBe(200);
+    expect(text).not.toHaveBeenCalled();
+    const body = await res.text();
+    expect(body).toContain('property="og:title"');
+    expect(body.indexOf('property="og:title"')).toBeLessThan(body.indexOf("</head>"));
+    expect(body.endsWith("</head><body>body</body></html>")).toBe(true);
   });
 });

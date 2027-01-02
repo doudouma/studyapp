@@ -33,7 +33,7 @@ import {
   deleteTmpByBucketId,
   isExpiredByUploaded,
 } from "./pages.storage";
-import { injectBanner, hardenOutboundLinks, notFoundHtml, blockedHtml, burnedHtml, isLikelyCrawler, detectLangFromHeader } from "./pages.render";
+import { injectBanner, transformFlatPageStream, buildTailTags, hardenOutboundLinks, notFoundHtml, blockedHtml, burnedHtml, isLikelyCrawler, detectLangFromHeader } from "./pages.render";
 import { detectAndSanitizeHtml, detectDeterministicThreat } from "./html-guard";
 import type { Lang } from "../../../app/lib/lang";
 import { log } from "../../lib/log";
@@ -1027,14 +1027,24 @@ async function servePageById(
     });
   }
 
-  // Serving the main HTML page
-  // Try ZIP directory format first, then flat format (backward compat)
-  let obj = await bucket.get(`${id}/index.html`);
-  let isZip = !!obj;
-  if (!obj) obj = await bucket.get(`tmp/${id}/index.html`);
-  if (obj) isZip = true;
-  if (!obj) obj = await bucket.get(`${id}.html`);
-  if (!obj) obj = await bucket.get(`tmp/${id}.html`);
+  // Serving the main HTML page.
+  // 按「是否有 D1 记录」决定探测顺序：登录页只会在 {id}/ 或 {id}.html，
+  // 匿名 tmp 只会在 tmp/ 下。以前无条件从 {id}/index.html 开始串行探测 4 次，
+  // 匿名页每次都要白跑 3 次 R2 miss；现在最常见的匿名单文件页一次命中。
+  let obj: R2ObjectBody | null = null;
+  let isZip = false;
+  if (record) {
+    obj = await bucket.get(`${id}/index.html`);
+    if (obj) isZip = true;
+    if (!obj) obj = await bucket.get(`${id}.html`);
+    if (!obj) { obj = await bucket.get(`tmp/${id}/index.html`); if (obj) isZip = true; }
+    if (!obj) obj = await bucket.get(`tmp/${id}.html`);
+  } else {
+    obj = await bucket.get(`tmp/${id}.html`);
+    if (!obj) { obj = await bucket.get(`tmp/${id}/index.html`); if (obj) isZip = true; }
+    if (!obj) obj = await bucket.get(`${id}.html`);
+    if (!obj) { obj = await bucket.get(`${id}/index.html`); if (obj) isZip = true; }
+  }
 
   if (!obj) {
     // 页面不存在：若是被安全扫描下架的页面，返回带原因的 410 提示页
@@ -1087,19 +1097,11 @@ async function servePageById(
     }
   }
 
-  const rawHtml = await obj.text();
   const baseHref = isZip ? `/p/${urlSegment}/` : undefined;
   // 响应头对所有 /p/* 统一 noindex；这里额外给匿名 tmp 页注入 meta 兜底
   // （短生命周期、无审核，防止碎片 HTML 被直接抓取）。
   const isAnonymousTmp = obj.key?.startsWith("tmp/") ?? false;
   const noindex = isAnonymousTmp;
-  // UGC 外链统一 nofollow/ugc，避免用户页面向外传递权重
-  const injected = injectBanner(hardenOutboundLinks(rawHtml), pageMeta, baseHref, noindex);
-
-  // 内容已读取：本次达上限后焚毁（一次性链接打开即焚）
-  if (burnAfterServe) {
-    await burnPageContent(env, id, "views");
-  }
 
   // /p/* 全部视为不可信 UGC：
   //   - form-action 'none' 阻断表单外发；base-uri/object-src 收紧注入面
@@ -1114,6 +1116,31 @@ async function servePageById(
     "X-Robots-Tag": "noindex, nofollow",
     "X-Content-Type-Options": "nosniff",
   };
+
+  // 大页面（单文件 HTML）走流式改写：
+  // 以前每次请求都 obj.text() 把几 MB 整篇解码、跑全局正则 hardenOutboundLinks、
+  // 再 injectBanner 拼一份新字符串、再编码回 UTF-8。小页面没问题，但几 MB 的页
+  // 每次请求要几十 ms CPU，会超过 Worker 的 CPU 上限（Free 套餐 10ms）直接 1102。
+  // 这里改为流式扫描字节并只改写命中的标签，其余字节 subarray 透传：
+  //   - 保留原有行为：</head> 前注入 SEO/OG（登录页）或 meta robots（匿名 tmp 页），
+  //     以及 <a> 外链 rel="nofollow ugc noopener" 重写；
+  //   - </head> 不再受开头 128KB 限制，chunk 再大也不会整篇解码/重编码。
+  // 一次性链接（burnAfterServe）仍需读入后再焚毁，保持原路径。
+  const rawStreamThreshold = 256 * 1024;
+  if (!isZip && !burnAfterServe && (obj.size ?? 0) > rawStreamThreshold) {
+    const tailTags = buildTailTags(pageMeta, noindex);
+    const stream = await transformFlatPageStream(obj.body, { tailTags, hardenLinks: true });
+    return new Response(stream, { status: 200, headers });
+  }
+
+  const rawHtml = await obj.text();
+  // UGC 外链统一 nofollow/ugc，避免用户页面向外传递权重
+  const injected = injectBanner(hardenOutboundLinks(rawHtml), pageMeta, baseHref, noindex);
+
+  // 内容已读取：本次达上限后焚毁（一次性链接打开即焚）
+  if (burnAfterServe) {
+    await burnPageContent(env, id, "views");
+  }
 
   return new Response(injected, { status: 200, headers });
 }

@@ -1,5 +1,15 @@
 import { describe, it, expect } from "vitest";
-import { escapeHtml, injectBanner, detectLangFromHeader, burnedHtml, isLikelyCrawler, hardenOutboundLinks } from "../server/features/pages/pages.render";
+import { escapeHtml, injectBanner, transformFlatPageStream, buildTailTags, detectLangFromHeader, burnedHtml, isLikelyCrawler, hardenOutboundLinks } from "../server/features/pages/pages.render";
+
+function streamOf(...parts: string[]): ReadableStream<Uint8Array> {
+  const enc = new TextEncoder();
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const p of parts) controller.enqueue(enc.encode(p));
+      controller.close();
+    },
+  });
+}
 
 describe("escapeHtml", () => {
   it("转义 & 字符", () => {
@@ -252,5 +262,117 @@ describe("hardenOutboundLinks", () => {
     const out = hardenOutboundLinks(html);
     expect(out.match(/rel="nofollow ugc noopener"/g)).toHaveLength(2);
     expect(out).toContain('<a href="/">home</a>');
+  });
+});
+
+describe("transformFlatPageStream / buildTailTags", () => {
+  it("在 </head> 前插入标签，跨 chunk 边界也能识别", async () => {
+    const tail = buildTailTags({ title: "T", description: "D", url: "https://100mini.com/p/x" });
+    const stream = await transformFlatPageStream(streamOf("<html><head><title>x</title></he", "ad><body>ok</body></html>"), { tailTags: tail });
+    const out = await new Response(stream).text();
+    expect(out.indexOf('property="og:type"')).toBeGreaterThan(0);
+    expect(out.indexOf('rel="canonical"')).toBeLessThan(out.indexOf("</head>"));
+    expect(out.endsWith(`</head><body>ok</body></html>`)).toBe(true);
+  });
+
+  it("空 tailTags 且不硬化外链时直接返回原流", async () => {
+    const src = streamOf("<html><head></head><body>x</body></html>");
+    expect(await transformFlatPageStream(src, { tailTags: "", hardenLinks: false })).toBe(src);
+  });
+
+  it("全文没有 </head> 时原样透传", async () => {
+    const html = "<html><head>" + "x".repeat(500) + "<body>no close</body></html>";
+    const out = await new Response(await transformFlatPageStream(streamOf(html), { tailTags: "<meta name=\"x\">" })).text();
+    expect(out).toBe(html);
+  });
+
+  it("</head> 出现在 128KB 之后也能注入（不再有头部扫描上限）", async () => {
+    const padding = "x".repeat(200 * 1024);
+    const chunks = ["<html><head>" + padding.slice(0, 70 * 1024), padding.slice(70 * 1024), "</he", "ad><body>tail</body></html>"];
+    const out = await new Response(await transformFlatPageStream(streamOf(...chunks), { tailTags: "<meta name=\"late\">" })).text();
+    expect(out).toContain(`<meta name="late"></head><body>tail</body></html>`);
+    expect(out).toContain(padding);
+  });
+
+  it("流式硬化外链：跨 chunk 的 <a> 标签、拆分在 '<' 处也能处理", async () => {
+    const stream = await transformFlatPageStream(
+      streamOf("<p><a hre", "f=\"https://example.com\">x</a><", "A HREF=\"HTTPS://EXAMPLE.COM\">y</A></p>"),
+      { hardenLinks: true },
+    );
+    const out = await new Response(stream).text();
+    expect(out.match(/rel="nofollow ugc noopener"/g)).toHaveLength(2);
+    expect(out).toContain(`<a href="https://example.com" rel="nofollow ugc noopener">x</a>`);
+    expect(out).toContain(`<A HREF="HTTPS://EXAMPLE.COM" rel="nofollow ugc noopener">y</A>`);
+  });
+
+  it("不误伤非 <a> 标签与词边界不成立的标签", async () => {
+    const html = '<area href="https://x.com"><abbr>x</abbr><a name="anchor">y</a><p>1 < 2</p>';
+    const out = await new Response(await transformFlatPageStream(streamOf(html))).text();
+    expect(out).toBe(html);
+  });
+
+  it("超长畸形 <a 标签不缓冲/不改写", async () => {
+    const html = '<a href="https://x.com" ' + "x".repeat(200) + ">y</a>";
+    const out = await new Response(await transformFlatPageStream(streamOf(html), { maxAnchorTagBytes: 32 })).text();
+    expect(out).toBe(html);
+  });
+
+  it("跨 chunk 多字节 UTF-8 原样保留，只改写命中的 <a> 标签", async () => {
+    const html = '中文🙂<a href="https://x.com">链接</a>结束';
+    const bytes = new TextEncoder().encode(html);
+    // 在第 2 字节（中文中间）和第 11 字节（标签后）处切 chunk
+    const chunks = [bytes.subarray(0, 2), bytes.subarray(2, 11), bytes.subarray(11)];
+    const src = new ReadableStream<Uint8Array>({
+      start(c) { for (const ch of chunks) c.enqueue(ch); c.close(); },
+    });
+    const outBytes = new Uint8Array(await new Response(await transformFlatPageStream(src)).arrayBuffer());
+    const out = new TextDecoder().decode(outBytes);
+    expect(out).toBe('中文🙂<a href="https://x.com" rel="nofollow ugc noopener">链接</a>结束');
+  });
+
+  it("同时注入 head 标签与硬化外链，且只注入第一个 </head>", async () => {
+    const html = '<html><head><title>t</title></head><body><a href="https://x.com">x</a></body></html>';
+    const out = await new Response(await transformFlatPageStream(streamOf(html), { tailTags: "<meta name=\"robots\" content=\"noindex\">", hardenLinks: true })).text();
+    expect(out).toBe(
+      '<html><head><title>t</title><meta name="robots" content="noindex"></head><body><a href="https://x.com" rel="nofollow ugc noopener">x</a></body></html>',
+    );
+  });
+
+  it("hardenLinks=false 时不改写外链", async () => {
+    const html = '<head></head><a href="https://x.com">x</a>';
+    const out = await new Response(await transformFlatPageStream(streamOf(html), { tailTags: "<meta name=\"x\">", hardenLinks: false })).text();
+    expect(out).toBe('<head><meta name="x"></head><a href="https://x.com">x</a>');
+  });
+
+  it("任意 chunk 切分结果都与旧的非流式 injectBanner(hardenOutboundLinks(html)) 完全一致", async () => {
+    const html =
+      '<!doctype html><html><head><title>旧</title></head><body>' +
+      '<a href="https://a.com/x">A</a><a href="/local">B</a><a name="n">C</a>' +
+      "中文🙂<A HREF='//cdn.example.com/y' rel='sponsored'>D</A></body></html>";
+    const meta = { title: "旧", description: "描述", url: "https://100mini.com/p/x" };
+    for (const noindex of [false, true]) {
+      const expected = injectBanner(hardenOutboundLinks(html), meta, undefined, noindex);
+      const tail = buildTailTags(meta, noindex);
+      const bytes = new TextEncoder().encode(html);
+      for (let split = 0; split <= bytes.length; split++) {
+        const src = new ReadableStream<Uint8Array>({
+          start(c) {
+            c.enqueue(bytes.subarray(0, split));
+            c.enqueue(bytes.subarray(split));
+            c.close();
+          },
+        });
+        const out = await new Response(await transformFlatPageStream(src, { tailTags: tail })).text();
+        expect(out, `noindex=${noindex} split=${split}`).toBe(expected);
+      }
+    }
+  });
+
+  it("buildTailTags: noindex 时含 robots，无 meta 时仅 robots", () => {
+    expect(buildTailTags(undefined, false)).toBe("");
+    expect(buildTailTags(undefined, true)).toContain('name="robots"');
+    const tags = buildTailTags({ title: "a&b" }, false);
+    expect(tags).toContain("a&amp;b | 100mini");
+    expect(tags).not.toContain('name="robots"');
   });
 });
